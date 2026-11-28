@@ -8,7 +8,7 @@ describe("api client", () => {
 })
 
 describe("auth helpers", () => {
-  beforeEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => { vi.restoreAllMocks(); localStorage.clear() })
   it("register_posts_to_auth_register", async () => { const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: { user_id: "u1" } }); const payload = { username: "new-user", email: "new@example.com", password: "secret123" }; const result = await register(payload); expect(postSpy).toHaveBeenCalledWith("/api/auth/register", payload); expect(result).toEqual({ user_id: "u1" }) })
   it("login_posts_to_auth_login", async () => { const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: { ok: true } }); const payload = { username: "new-user", password: "secret123" }; const result = await login(payload); expect(postSpy).toHaveBeenCalledWith("/api/auth/login", payload); expect(result).toEqual({ ok: true }) })
   it("play_as_guest_posts_to_auth_guest", async () => { const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: { username: "guest_adolf_adams" } }); const result = await playAsGuest(); expect(postSpy).toHaveBeenCalledWith("/api/auth/guest"); expect(result).toEqual({ username: "guest_adolf_adams" }) })
@@ -118,7 +118,7 @@ describe("auth helpers", () => {
 })
 
 describe("game helpers", () => {
-  beforeEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => { vi.restoreAllMocks(); localStorage.clear() })
   it("create_game_posts_to_api_game_create", async () => { const payload = { rule_variant: "berkeley_any", play_as: "random", time_control: "rapid", opponent_type: "human" }; const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: { game_id: "g1" } }); const result = await createGame(payload); expect(postSpy).toHaveBeenCalledWith("/api/game/create", payload); expect(result).toEqual({ game_id: "g1" }) })
   it("bot_and_game_reads_use_expected_endpoints", async () => { const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: { games: [] } }); await getBots(); await getOpenGames(); await getMyActiveGames(); await getMyArchivedGames(); await getGame("g-123"); await getGamePublicStatus("g-123"); await getGameState("g-123"); expect(getSpy).toHaveBeenNthCalledWith(1, "/api/bots"); expect(getSpy).toHaveBeenNthCalledWith(2, "/api/game/open"); expect(getSpy).toHaveBeenNthCalledWith(3, "/api/game/mine/active"); expect(getSpy).toHaveBeenNthCalledWith(4, "/api/game/mine/archived"); expect(getSpy).toHaveBeenNthCalledWith(5, "/api/game/g-123"); expect(getSpy).toHaveBeenNthCalledWith(6, "/api/game/g-123/public-status"); expect(getSpy).toHaveBeenNthCalledWith(7, "/api/game/g-123/state") })
   it("get_bots_can_request_profile_context_for_direct_bot_challenges", async () => {
@@ -174,7 +174,25 @@ describe("game helpers", () => {
     expect(getSpy).toHaveBeenNthCalledWith(2, "/api/game/g%2F123/moves")
     expect(getSpy).toHaveBeenNthCalledWith(3, "/api/game/g%2F123/review")
   })
-  it("move_ask_any_resign_use_expected_endpoints", async () => { const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: { ok: true } }); await submitMove("g-123", "e2e4"); await askAny("g-123"); await resignGame("g-123"); expect(postSpy).toHaveBeenNthCalledWith(1, "/api/game/g-123/move", { uci: "e2e4" }); expect(postSpy).toHaveBeenNthCalledWith(2, "/api/game/g-123/ask-any"); expect(postSpy).toHaveBeenNthCalledWith(3, "/api/game/g-123/resign") })
+  it("sends a new idempotency key for each distinct game action", async () => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { ok: true } })
+    await submitMove("g-123", "e2e4", "white")
+    await askAny("g-123", "white")
+    await resignGame("g-123", "white")
+    const urls = post.mock.calls.map(([url]) => url)
+    expect(urls).toEqual(["/api/game/g-123/move", "/api/game/g-123/ask-any", "/api/game/g-123/resign"])
+    expect(post.mock.calls[0][1]).toEqual({ uci: "e2e4" })
+    const keys = post.mock.calls.map(([, , config]) => config.headers["Idempotency-Key"])
+    expect(new Set(keys).size).toBe(3)
+    for (const key of keys) expect(key).toMatch(/^[a-f0-9-]{36}$/)
+  })
+  it("reopens the board even when recovering an uncertain action still fails", async () => {
+    const post = vi.spyOn(api, "post").mockRejectedValue(new Error("Offline"))
+    await expect(submitMove("g", "a4a5", "white")).rejects.toMatchObject({ message: "Offline" })
+    vi.spyOn(api, "get").mockResolvedValue({ data: { turn: "white" } })
+    expect(await getGameState("g", "white")).toEqual({ turn: "white" })
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+  })
   it("delete_waiting_game_uses_expected_endpoint", async () => { const deleteSpy = vi.spyOn(api, "delete").mockResolvedValue({ data: {} }); await deleteWaitingGame("g-123"); expect(deleteSpy).toHaveBeenCalledWith("/api/game/g-123") })
   it("normalizes_nested_game_error_shape", async () => { vi.spyOn(api, "post").mockRejectedValue({ response: { status: 409, data: { error: { code: "GAME_ALREADY_JOINED", message: "You already joined this game." } } } }); await expect(joinGame("ABC123")).rejects.toEqual({ status: 409, code: "GAME_ALREADY_JOINED", message: "You already joined this game." }) })
   it.each([
@@ -201,7 +219,7 @@ describe("game helpers", () => {
 })
 
 describe("Tutor helpers", () => {
-  beforeEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => { vi.restoreAllMocks(); localStorage.clear() })
 
   it("uses_scoped_session_and_practice_endpoints", async () => {
     const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: { saved: true } })
@@ -245,7 +263,7 @@ describe("Tutor helpers", () => {
 })
 
 describe("user helpers", () => {
-  beforeEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => { vi.restoreAllMocks(); localStorage.clear() })
   it("profile_history_and_leaderboard_use_expected_endpoints", async () => { const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: {} }); await userApi.getProfile("fil"); await userApi.getGameHistory("fil", 2, 30); await userApi.getRatingHistory("fil", "vs_bots", 100); await userApi.getLeaderboard(3, 10); expect(getSpy).toHaveBeenNthCalledWith(1, "/api/user/fil"); expect(getSpy).toHaveBeenNthCalledWith(2, "/api/user/fil/games", { params: { page: 2, per_page: 30 } }); expect(getSpy).toHaveBeenNthCalledWith(3, "/api/user/fil/rating-history", { params: { track: "vs_bots", limit: 100 } }); expect(getSpy).toHaveBeenNthCalledWith(4, "/api/leaderboard", { params: { page: 3, per_page: 10 } }) })
   it("game_history_serializes_sort_and_filter_options", async () => {
     const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: {} })

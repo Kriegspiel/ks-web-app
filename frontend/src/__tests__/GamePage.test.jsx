@@ -507,7 +507,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Square e2" }))
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
 
-    await waitFor(() => expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4"))
+    await waitFor(() => expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil"))
     await waitFor(() => expect(mockApi.getGameState).toHaveBeenCalledTimes(3))
 
     await sleep(650)
@@ -657,7 +657,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil")
       expect(mockApi.getGameState.mock.calls.length).toBeGreaterThanOrEqual(2)
     })
 
@@ -683,7 +683,7 @@ describe("GamePage", () => {
     fireEvent.pointerUp(target, { button: 0, buttons: 0, pointerId: 21, pointerType: "touch", clientX: 20, clientY: 20 })
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil")
     })
     expect(document.querySelector(".game-drag-preview")).not.toBeInTheDocument()
   })
@@ -750,7 +750,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil")
     })
 
     await waitFor(() => {
@@ -895,12 +895,12 @@ describe("GamePage", () => {
       expect(screen.queryByText("Illegal move")).not.toBeInTheDocument()
     })
     await waitFor(() => {
-      expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N")
+      expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N", "notifil")
     })
 
     expect(await screen.findAllByText(/1 pawn try/)).not.toHaveLength(0)
     expect(screen.queryByText(/illegal move/i)).not.toBeInTheDocument()
-    expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N")
+    expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N", "notifil")
   })
 
   it("keeps_wild16_pawn_try_counts_as_announcements_not_numeric_codes", async () => {
@@ -1224,7 +1224,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil")
     })
 
     const currentMessage = screen.getByLabelText("Current message")
@@ -1257,7 +1257,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "e2e4", "notifil")
     })
 
     const currentMessage = screen.getByLabelText("Current message")
@@ -1310,7 +1310,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Knight" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "a7a8n")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "a7a8n", "notifil")
     })
   })
 
@@ -1349,7 +1349,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Queen" }))
 
     await waitFor(() => {
-      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "c2c1q")
+      expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "c2c1q", "notifil")
     })
   })
 
@@ -2037,7 +2037,7 @@ describe("GamePage", () => {
     expect(screen.getByRole("button", { name: "Square e4" })).toHaveClass("square--suggested")
 
     fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
-    await waitFor(() => expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "P@e4"))
+    await waitFor(() => expect(mockApi.submitMove).toHaveBeenCalledWith("g-123", "P@e4", "notifil"))
   })
 
   it.each(["english", "crazykrieg"])("shows_any_button_for_%s_when_the_ruleset_supports_it", async (ruleVariant) => {
@@ -2607,7 +2607,7 @@ describe("GamePage", () => {
     fireEvent.click(askButton)
 
     await waitFor(() => {
-      expect(mockApi.askAny).toHaveBeenCalledWith("g-123")
+      expect(mockApi.askAny).toHaveBeenCalledWith("g-123", "notifil")
       expect(mockApi.getGameState).toHaveBeenCalledTimes(2)
     })
   })
@@ -2637,7 +2637,7 @@ describe("GamePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Any pawn captures?" }))
 
     await waitFor(() => {
-      expect(mockApi.askAny).toHaveBeenCalledWith("g-123")
+      expect(mockApi.askAny).toHaveBeenCalledWith("g-123", "notifil")
       expect(mockApi.getGameState.mock.calls.length).toBeGreaterThan(pollCountBeforeAskAny)
     })
 

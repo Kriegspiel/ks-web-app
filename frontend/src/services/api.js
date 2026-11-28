@@ -1,4 +1,5 @@
 import axios from "axios"
+import { recoverGameAction, sendGameAction } from "./gameActions"
 
 const api = axios.create({
   baseURL: "",
@@ -126,7 +127,19 @@ export function getTutorHistory(id, start) { return tutorRequest('get', `/exerci
 export function actTutorExercise(id, payload) { return tutorRequest('post', `/exercises/${encodeURIComponent(id)}/actions`, payload) }
 export function removeTutorMemory(payload) { return tutorRequest('post', '/memory/remove', payload) }
 export async function getGamePublicStatus(gameId) { try { const response = await api.get(`/api/game/${encodeURIComponent(gameId)}/public-status`); return response.data } catch (error) { throw normalizeError(error, 'Unable to load game status right now.') } }
-export async function getGameState(gameId) { try { const response = await api.get(`/api/game/${encodeURIComponent(gameId)}/state`); return response.data } catch (error) { throw normalizeError(error, 'Unable to load game state right now.') } }
+export async function getGameState(gameId, playerId) {
+  if (playerId) {
+    // A transport failure keeps the pending ID. Poll the committed view even
+    // when its original response cannot be recovered on this connection.
+    await recoverGameAction(gameId, playerId, api.post).catch(() => {})
+  }
+  try {
+    const response = await api.get(`/api/game/${encodeURIComponent(gameId)}/state`)
+    return response.data
+  } catch (error) {
+    throw normalizeError(error, 'Unable to load game state right now.')
+  }
+}
 export function gameEventsUrl(gameId) { return `/api/game/${encodeURIComponent(gameId)}/events` }
 export function createGameEventsSource(gameId) {
   if (typeof window === "undefined" || typeof window.EventSource !== "function") {
@@ -135,9 +148,27 @@ export function createGameEventsSource(gameId) {
   return new window.EventSource(gameEventsUrl(gameId), { withCredentials: true })
 }
 export async function deleteWaitingGame(gameId) { try { await api.delete(`/api/game/${encodeURIComponent(gameId)}`) } catch (error) { throw normalizeError(error, 'Unable to close this waiting game right now.') } }
-export async function submitMove(gameId, uci) { try { const response = await api.post(`/api/game/${encodeURIComponent(gameId)}/move`, { uci }); return response.data } catch (error) { throw normalizeError(error, 'Unable to submit move right now.') } }
-export async function askAny(gameId) { try { const response = await api.post(`/api/game/${encodeURIComponent(gameId)}/ask-any`); return response.data } catch (error) { throw normalizeError(error, 'Unable to ask any-captures right now.') } }
-export async function resignGame(gameId) { try { const response = await api.post(`/api/game/${encodeURIComponent(gameId)}/resign`); return response.data } catch (error) { throw normalizeError(error, 'Unable to resign this game right now.') } }
+export async function submitMove(gameId, uci, playerId) {
+  try {
+    return await sendGameAction(gameId, playerId, "move", { uci }, api.post)
+  } catch (error) {
+    throw normalizeError(error, "Unable to submit move right now.")
+  }
+}
+export async function askAny(gameId, playerId) {
+  try {
+    return await sendGameAction(gameId, playerId, "ask-any", undefined, api.post)
+  } catch (error) {
+    throw normalizeError(error, "Unable to ask any-captures right now.")
+  }
+}
+export async function resignGame(gameId, playerId) {
+  try {
+    return await sendGameAction(gameId, playerId, "resign", undefined, api.post)
+  } catch (error) {
+    throw normalizeError(error, "Unable to resign this game right now.")
+  }
+}
 export const userApi = {
   async getProfile(username) { const response = await api.get(`/api/user/${encodeURIComponent(username)}`); return response.data },
   async getGameHistory(username, page = 1, perPage = 20, options = {}) {
