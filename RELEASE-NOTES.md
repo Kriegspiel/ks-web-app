@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.15
+
+- An interrupted move, pawn question or resignation keeps its action ID in the player’s tab. Reconnecting retrieves the committed answer before refreshing the board.
+
 ## 1.6.14
 
 - Show Lobby and Profile directly in the signed-in mobile header. Use the Menu button when there are three or more primary navigation items.

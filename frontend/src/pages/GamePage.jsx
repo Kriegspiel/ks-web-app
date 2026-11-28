@@ -2099,6 +2099,7 @@ export default function GamePage() {
   const { gameCode, gameId } = useParams()
   const gameRef = gameCode ?? gameId ?? ""
   const { user } = useAuth()
+  const playerId = user?.user_id ?? user?.username
 
   const [rawGameState, setGameState] = useState(null)
   const [gameMeta, setGameMeta] = useState(null)
@@ -2219,7 +2220,7 @@ export default function GamePage() {
 
     const requestedGameRef = gameRef
     try {
-      const state = await getGameState(requestedGameRef)
+      const state = await getGameState(requestedGameRef, playerId)
       if (requestId !== stateRequestIdRef.current || requestedGameRef !== previousGameRefRef.current) {
         return
       }
@@ -2272,7 +2273,7 @@ export default function GamePage() {
         setLoading(false)
       }
     }
-  }, [captureViewport, gameRef, navigate])
+  }, [captureViewport, gameRef, navigate, playerId])
 
   const pollMetadata = useCallback(async () => {
     if (!gameRef) {
@@ -3605,7 +3606,7 @@ export default function GamePage() {
     const isCurrentSubmitAttempt = () => submitMoveContextRef.current?.id === attemptId
 
     try {
-      const result = await submitMove(gameRef, uci)
+      const result = await submitMove(gameRef, uci, playerId)
       if (!isCurrentSubmitAttempt()) {
         return
       }
@@ -3694,7 +3695,7 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      await askAny(gameRef)
+      await askAny(gameRef, playerId)
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
       setActionError(gameRequestErrorMessage(requestError, "Unable to ask the referee right now."))
@@ -3715,7 +3716,7 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      await resignGame(gameRef)
+      await resignGame(gameRef, playerId)
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
       setActionError(gameRequestErrorMessage(requestError, "Unable to resign right now."))
