@@ -2,7 +2,7 @@
 
 ## 1.6.15
 
-- An interrupted move, pawn question or resignation keeps its action ID in the player’s tab. Reconnecting retrieves the committed answer before refreshing the board.
+- An interrupted move, pawn question or resignation keeps its action ID in the player’s browser across reloads and closed tabs. Reconnecting retrieves the committed answer before refreshing the board.
 
 ## 1.6.14
 

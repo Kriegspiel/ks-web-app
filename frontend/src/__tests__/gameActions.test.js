@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { recoverGameAction, sendGameAction } from "../services/gameActions"
 
 describe("recovering a game command", () => {
-  beforeEach(() => sessionStorage.clear())
+  beforeEach(() => localStorage.clear())
 
   it("recovers a lost reply on reload with the original key and payload for the same player", async () => {
     const post = vi.fn().mockRejectedValueOnce(new Error("lost reply")).mockResolvedValue({ data: { move_done: false } })
@@ -32,6 +32,18 @@ describe("recovering a game command", () => {
     reply({ data: { has_any: true } })
     expect(await first).toEqual(await second)
     await expect(other).rejects.toThrow("previous action was recovered")
+  })
+
+  it("retains independent pending IDs from two tabs and recovers both on reconnect", async () => {
+    const post = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ data: {} })
+    await expect(sendGameAction("abc", "w", "ask-any", undefined, post)).rejects.toThrow("offline")
+    const [firstKey] = Object.keys(localStorage)
+    const first = JSON.parse(localStorage.getItem(firstKey))
+    const second = { ...first, command: "move", body: { uci: "e2e4" }, id: crypto.randomUUID() }
+    localStorage.setItem(firstKey.replace(first.id, second.id), JSON.stringify(second))
+    await expect(sendGameAction("ABC", "w", "resign", undefined, post)).rejects.toThrow("previous action was recovered")
+    expect(post.mock.calls.slice(1).map(call => call[2].headers["Idempotency-Key"]).sort()).toEqual([first.id, second.id].sort())
+    expect(localStorage.length).toBe(0)
   })
 
   it.each([

@@ -1,25 +1,31 @@
-// Keep an unresolved request in the player's tab across reloads. Its original
-// UUID and command travel together, even if the turn has since advanced.
+// Save each unresolved intention independently. A second tab can recover it
+// after a browser restart, and can never erase a different tab's receipt.
 const sending = new Map()
 
-function storageKey(gameId, playerId) {
-  return 'kriegspiel:game-action:' + JSON.stringify([playerId, gameId])
+function actionPrefix(gameId, playerId) {
+  return 'kriegspiel:game-action:' + JSON.stringify([playerId, gameId.toUpperCase()]) + ':'
 }
 
-function deliver(key, gameId, action, post) {
+function pendingActions(prefix) {
+  return Object.keys(localStorage).filter(key => key.startsWith(prefix)).sort()
+    .map(key => JSON.parse(localStorage.getItem(key))).filter(Boolean)
+}
+
+function deliver(prefix, gameId, action, post) {
+  const key = prefix + action.id
   const existing = sending.get(key)
   if (existing) return existing
 
   const request = post('/api/game/' + encodeURIComponent(gameId) + '/' + action.command, action.body, {
     headers: { 'Idempotency-Key': action.id },
   }).then(response => {
-    sessionStorage.removeItem(key)
+    localStorage.removeItem(key)
     return response.data
   }).catch(error => {
     const status = error.response?.status
     const code = error.response?.data?.error?.code
     if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status) && code !== 'GAME_CHANGED') {
-      sessionStorage.removeItem(key)
+      localStorage.removeItem(key)
     }
     throw error
   }).finally(() => sending.delete(key))
@@ -28,22 +34,23 @@ function deliver(key, gameId, action, post) {
 }
 
 export async function sendGameAction(gameId, playerId, command, body, post) {
-  const key = storageKey(gameId, playerId)
-  const previous = JSON.parse(sessionStorage.getItem(key))
-  if (previous) {
-    const reply = await deliver(key, gameId, previous, post)
-    if (previous.command === command && previous.body?.uci === body?.uci) return reply
-    // A different outstanding intention may have changed the board.
+  const prefix = actionPrefix(gameId, playerId)
+  const pending = pendingActions(prefix)
+  if (pending.length) {
+    // Concurrent tabs may have submitted independent intentions. All original
+    // IDs remain recoverable, even if their responses arrive out of order.
+    const replies = await Promise.all(pending.map(action => deliver(prefix, gameId, action, post)))
+    const [previous] = pending
+    if (pending.length === 1 && previous.command === command && previous.body?.uci === body?.uci) return replies[0]
     throw new Error('Your previous action was recovered. Check the position and try again.')
   }
   const action = { id: crypto.randomUUID(), command, body }
-  sessionStorage.setItem(key, JSON.stringify(action))
-  return deliver(key, gameId, action, post)
+  localStorage.setItem(prefix + action.id, JSON.stringify(action))
+  return deliver(prefix, gameId, action, post)
 }
 
 export async function recoverGameAction(gameId, playerId, post) {
-  const key = storageKey(gameId, playerId)
-  if (sending.has(key)) return
-  const pending = JSON.parse(sessionStorage.getItem(key))
-  if (pending) await deliver(key, gameId, pending, post)
+  const prefix = actionPrefix(gameId, playerId)
+  const pending = pendingActions(prefix).filter(action => !sending.has(prefix + action.id))
+  await Promise.all(pending.map(action => deliver(prefix, gameId, action, post)))
 }
