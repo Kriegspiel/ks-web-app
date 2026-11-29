@@ -46,6 +46,27 @@ describe("recovering a game command", () => {
     expect(localStorage.length).toBe(0)
   })
 
+  it("reports each successful recovery while a different pending action waits for its reply", async () => {
+    const post = vi.fn().mockRejectedValueOnce(new Error("offline"))
+    await expect(sendGameAction("abc", "w", "ask-any", undefined, post)).rejects.toThrow("offline")
+    const [firstKey] = Object.keys(localStorage)
+    const first = JSON.parse(localStorage.getItem(firstKey))
+    const second = { ...first, command: "move", body: { uci: "e2e4" }, id: crypto.randomUUID() }
+    localStorage.setItem(firstKey.replace(first.id, second.id), JSON.stringify(second))
+
+    let finishMove
+    post.mockImplementation((path) => path.endsWith("/move")
+      ? new Promise((_, reject) => { finishMove = reject })
+      : Promise.resolve({ data: { has_any: true } }))
+    const onRecovered = vi.fn()
+    const settlement = recoverGameAction("abc", "w", post, onRecovered)
+    await vi.waitFor(() => expect(onRecovered).toHaveBeenCalledWith({ has_any: true }))
+    finishMove({ response: { status: 400, data: { error: { code: "NOT_YOUR_TURN" } } } })
+    await settlement
+    expect(onRecovered).toHaveBeenCalledTimes(1)
+    expect(localStorage.length).toBe(0)
+  })
+
   it.each([
     [400, "NOT_YOUR_TURN", false], [409, "GAME_CHANGED", true], [401, "", true], [403, "", true], [408, "", true], [503, "", true],
   ])("handles a %i response with %s", async (status, code, retry) => {

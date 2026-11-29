@@ -49,8 +49,8 @@ export async function sendGameAction(gameId, playerId, command, body, post) {
   return deliver(prefix, gameId, action, post)
 }
 
-export async function recoverGameAction(gameId, playerId, post) {
+export async function recoverGameAction(gameId, playerId, post, onRecovered) {
   const prefix = actionPrefix(gameId, playerId)
   const pending = pendingActions(prefix).filter(action => !sending.has(prefix + action.id))
-  await Promise.all(pending.map(action => deliver(prefix, gameId, action, post)))
+  await Promise.allSettled(pending.map(action => deliver(prefix, gameId, action, post).then(onRecovered)))
 }

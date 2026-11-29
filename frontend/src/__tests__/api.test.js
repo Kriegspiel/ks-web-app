@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import api, { askAny, billingApi, convertGuest, createGame, createGameEventsSource, deleteWaitingGame, gameEventsUrl, getBots, getGame, getGamePublicStatus, getGameReview, getGameState, getGameTranscript, getLobbyStats, getMyActiveGames, getMyArchivedGames, getOpenGames, joinGame, login, logout, me, playAsGuest, recordCampaignVisit, register, resignGame, submitMove, techApi, userApi, getTutorWorkspace, createTutorSession, getTutorSession, sendTutorMessage, stopTutorSession, getTutorExercise, actTutorExercise, removeTutorMemory } from "../services/api"
+import api, { askAny, billingApi, convertGuest, createGame, createGameEventsSource, deleteWaitingGame, gameEventsUrl, getBots, getGame, getGamePublicStatus, getGameReview, getGameState, getGameTranscript, getLobbyStats, getMyActiveGames, getMyArchivedGames, getOpenGames, joinGame, login, logout, me, playAsGuest, recordCampaignVisit, recoverPendingGameActions, register, resignGame, submitMove, techApi, userApi, getTutorWorkspace, createTutorSession, getTutorSession, sendTutorMessage, stopTutorSession, getTutorExercise, actTutorExercise, removeTutorMemory } from "../services/api"
 
 describe("api client", () => {
   it("api_client_uses_relative_base_url", () => { expect(api.defaults.baseURL ?? "").toBe("") })
@@ -186,12 +186,21 @@ describe("game helpers", () => {
     expect(new Set(keys).size).toBe(3)
     for (const key of keys) expect(key).toMatch(/^[a-f0-9-]{36}$/)
   })
-  it("reopens the board even when recovering an uncertain action still fails", async () => {
-    const post = vi.spyOn(api, "post").mockRejectedValue(new Error("Offline"))
+  it("reads the board while a separate retry of an uncertain action is still pending", async () => {
+    const post = vi.spyOn(api, "post").mockRejectedValueOnce(new Error("Offline"))
     await expect(submitMove("g", "a4a5", "white")).rejects.toMatchObject({ message: "Offline" })
-    vi.spyOn(api, "get").mockResolvedValue({ data: { turn: "white" } })
-    expect(await getGameState("g", "white")).toEqual({ turn: "white" })
+    let finishRetry
+    post.mockImplementationOnce(() => new Promise((_, reject) => { finishRetry = reject }))
+    vi.spyOn(api, "get").mockResolvedValue({ data: { move_number: 4, turn: "black" } })
+
+    const board = getGameState("g")
+    const onRecovered = vi.fn()
+    const recovery = recoverPendingGameActions("g", "white", onRecovered)
+    expect(await board).toEqual({ move_number: 4, turn: "black" })
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    finishRetry({ response: { status: 400, data: { error: { code: "NOT_YOUR_TURN" } } } })
+    await recovery
+    expect(onRecovered).not.toHaveBeenCalled()
   })
   it("delete_waiting_game_uses_expected_endpoint", async () => { const deleteSpy = vi.spyOn(api, "delete").mockResolvedValue({ data: {} }); await deleteWaitingGame("g-123"); expect(deleteSpy).toHaveBeenCalledWith("/api/game/g-123") })
   it("normalizes_nested_game_error_shape", async () => { vi.spyOn(api, "post").mockRejectedValue({ response: { status: 409, data: { error: { code: "GAME_ALREADY_JOINED", message: "You already joined this game." } } } }); await expect(joinGame("ABC123")).rejects.toEqual({ status: 409, code: "GAME_ALREADY_JOINED", message: "You already joined this game." }) })
