@@ -44,6 +44,20 @@ describe("AppFooter", () => {
     ])
   })
 
+  it("links_Dutch_to_the_public_site_immediately_before_CrazyKrieg", () => {
+    render(<AppFooter />)
+
+    const rules = screen.getByRole("region", { name: "Rules" })
+    const links = within(rules).getAllByRole("link")
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Berkeley", "Cincinnati", "Wild 16", "RAND", "English", "Dutch", "CrazyKrieg", "Comparison",
+    ])
+    const dutch = within(rules).getByRole("link", { name: "Dutch" })
+    expect(dutch).toHaveAttribute("href", "https://kriegspiel.org/rules/dutch")
+    expect(dutch).toHaveAttribute("target", "_blank")
+    expect(dutch).toHaveAttribute("rel", "noreferrer noopener")
+  })
+
   it("marks_the_development_github_footer_link_as_external", () => {
     render(<AppFooter />)
 

@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.17
+
+- Open the Dutch / Can-I footer link on the public rules website, immediately before CrazyKrieg, and include it in the required rules links.
+
 ## 1.6.15
 
 - An interrupted move, pawn question or resignation keeps its action ID in the player’s browser across reloads and closed tabs. Reconnecting retrieves the committed answer before refreshing the board.
