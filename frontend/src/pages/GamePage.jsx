@@ -2606,11 +2606,8 @@ export default function GamePage() {
   const phantomsEnabled = !isCompleted && gameState?.state === "active"
   const boardPhantomSquares = phantomsEnabled ? phantomSquares : []
   const boardPhantomPlacements = phantomsEnabled ? placements : {}
-  const askAnySupported = ASK_ANY_RULE_VARIANTS.has(gameMeta?.rule_variant)
-  const showAskAny =
-    !isCompleted &&
-    gameState?.state === "active" &&
-    askAnySupported && (gameMeta?.rule_variant !== "dutch" || possibleActions.includes("ask_any"))
+  const isDutch = gameMeta?.rule_variant === "dutch"
+  const showAskAny = !isCompleted && gameState?.state === "active" && ASK_ANY_RULE_VARIANTS.has(gameMeta?.rule_variant)
   const canAskAny = showAskAny && possibleActions.includes("ask_any") && !submittingAction
   const canResign = !isCompleted && gameState?.state === "active" && !submittingAction
   const canCloseWaitingGame = !isCompleted && gameState?.state === "waiting" && !submittingAction
@@ -3685,6 +3682,15 @@ export default function GamePage() {
 
     try {
       await askAny(gameRef, playerId)
+      if (isDutch) {
+        // An answered question stays used even if the following board read fails.
+        setGameState((current) => {
+          if (current?.__gameRef !== gameRef || current.turn !== gameState.turn || current.move_number !== gameState.move_number) {
+            return current
+          }
+          return { ...current, possible_actions: current.possible_actions.filter((action) => action !== "ask_any") }
+        })
+      }
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
       setActionError(gameRequestErrorMessage(requestError, "Unable to ask the referee right now."))
@@ -4013,7 +4019,7 @@ export default function GamePage() {
               {showAskAny ? (
                 <div className="game-actions" aria-label="Game actions">
                   <button type="button" onClick={handleAskAny} disabled={!canAskAny}>
-                    {gameMeta?.rule_variant === "dutch" ? "Can-I?" : "Any pawn captures?"}
+                    {isDutch ? "Can-I?" : "Any pawn captures?"}
                   </button>
                 </div>
               ) : null}

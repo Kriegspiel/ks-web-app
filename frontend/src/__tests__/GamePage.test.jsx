@@ -2653,17 +2653,89 @@ describe("GamePage", () => {
     expect(container.querySelector("main.game-page")).not.toHaveAttribute("aria-live")
   })
 
-  it.each([true, false])("offers Can-I only when the Dutch referee permits it (%s)", async (eligible) => {
-    mockApi.getGame.mockResolvedValue({ game_id: "g-123", game_code: "ABC123", rule_variant: "dutch", state: "active" })
-    mockApi.getGameState.mockResolvedValue({ ...activeState, possible_actions: eligible ? ["move", "ask_any"] : ["move"] })
-    render(<GamePage />)
-    await screen.findByText("Dutch / Can-I")
-    if (eligible) {
-      fireEvent.click(screen.getByRole("button", { name: "Can-I?" }))
-      await waitFor(() => expect(mockApi.askAny).toHaveBeenCalledWith("g-123", "notifil"))
-    } else {
-      expect(screen.queryByRole("button", { name: "Can-I?" })).not.toBeInTheDocument()
-    }
+  describe("Dutch Can-I?", () => {
+    beforeEach(() => {
+      mockApi.getGame.mockResolvedValue({ game_id: "g-123", game_code: "ABC123", rule_variant: "dutch", state: "active" })
+    })
+
+    it.each([
+      ["on the opening move", { possible_actions: ["move"] }],
+      ["on the opponent's turn", { turn: "black", possible_actions: [] }],
+      ["on the automatic notice", {
+        move_number: 2, possible_actions: ["move"], referee_log: [{ turn: 1, color: "black", can_i_notice: "white" }],
+      }],
+    ])("shows a disabled button %s", async (_, position) => {
+      mockApi.getGameState.mockResolvedValue({ ...activeState, ...position })
+      render(<GamePage />)
+
+      const button = await screen.findByRole("button", { name: "Can-I?" })
+      expect(button).toBeVisible()
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      expect(mockApi.askAny).not.toHaveBeenCalled()
+    })
+
+    it.each(["Yes", "No"])("keeps the same button disabled while asking and after %s, until the next eligible turn", async (answer) => {
+      const offered = { ...activeState, move_number: 3 }
+      mockApi.getGameState.mockResolvedValue(offered)
+      let finishAsk
+      mockApi.askAny.mockImplementationOnce(() => new Promise((resolve) => { finishAsk = resolve }))
+      render(<GamePage />)
+
+      const button = await screen.findByRole("button", { name: "Can-I?" })
+      expect(button).toBeEnabled()
+      fireEvent.click(button)
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      expect(mockApi.askAny).toHaveBeenCalledTimes(1)
+      expect(mockApi.askAny).toHaveBeenCalledWith("g-123", "notifil")
+
+      mockApi.getGameState.mockResolvedValue({
+        ...offered, possible_actions: ["move"], referee_log: [{ turn: 3, color: "white", prompt: "Can-I?", messages: [answer] }],
+      })
+      await act(async () => finishAsk({ has_any: answer === "Yes" }))
+      expect(screen.getByRole("log", { name: "Referee log by turn" })).toHaveTextContent(`Can-I? ${answer}`)
+      expect(screen.getByRole("button", { name: "Can-I?" })).toBe(button)
+      expect(button).toBeVisible()
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      expect(mockApi.askAny).toHaveBeenCalledTimes(1)
+
+      mockApi.getGameState.mockResolvedValue({ ...offered, move_number: 4 })
+      fireEvent.focus(window)
+      await waitFor(() => expect(button).toBeEnabled())
+    })
+
+    it("keeps an answered question disabled if the follow-up game read fails", async () => {
+      mockApi.getGameState.mockResolvedValueOnce(activeState).mockRejectedValue(new Error("Game refresh failed"))
+      render(<GamePage />)
+
+      const button = await screen.findByRole("button", { name: "Can-I?" })
+      fireEvent.click(button)
+      await screen.findByText("Game refresh failed")
+      expect(button).toBeVisible()
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      expect(mockApi.askAny).toHaveBeenCalledTimes(1)
+    })
+
+    it("preserves a later turn's question when an earlier answer arrives late", async () => {
+      let finishAsk
+      mockApi.askAny.mockImplementationOnce(() => new Promise((resolve) => { finishAsk = resolve }))
+      mockApi.getGameState.mockResolvedValue({ ...activeState, move_number: 3 })
+      render(<GamePage />)
+      const button = await screen.findByRole("button", { name: "Can-I?" })
+      fireEvent.click(button)
+
+      // Another tab has already played through to our next turn.
+      mockApi.getGameState.mockResolvedValue({ ...activeState, move_number: 4 })
+      await act(async () => { fireEvent.focus(window) })
+      mockApi.getGameState.mockRejectedValue(new Error("Game refresh failed"))
+      await act(async () => finishAsk({ has_any: false }))
+
+      expect(screen.getByText("Game refresh failed")).toBeVisible()
+      expect(button).toBeEnabled()
+    })
   })
 
   it("asks_the_referee_and_repolls", async () => {
