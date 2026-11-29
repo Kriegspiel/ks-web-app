@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.19
+
+The lobby lists the Dutch / Can-I ruleset as **Dutch**.
+
 ## 1.6.18 — Play Dutch / Can-I
 
 Choose Dutch / Can-I when creating a human game. Both players see the first pawn opportunity, later Can-I answers, and conditional capture calls in play and review.

@@ -16,7 +16,7 @@ export const RULESET_OPTIONS = [
   { value: "wild16", label: RULESET_LABELS.wild16 },
   { value: "rand", label: RULESET_LABELS.rand },
   { value: "english", label: RULESET_LABELS.english },
-  { value: "dutch", label: RULESET_LABELS.dutch },
+  { value: "dutch", label: "Dutch" },
   { value: "crazykrieg", label: RULESET_LABELS.crazykrieg },
 ]
 
