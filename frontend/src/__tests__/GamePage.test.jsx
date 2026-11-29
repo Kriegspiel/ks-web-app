@@ -14,6 +14,7 @@ const mockApi = vi.hoisted(() => ({
   getGame: vi.fn(),
   getGamePublicStatus: vi.fn(),
   getGameState: vi.fn(),
+  recoverPendingGameActions: vi.fn(),
   createGameEventsSource: vi.fn(),
   deleteWaitingGame: vi.fn(),
   submitMove: vi.fn(),
@@ -115,6 +116,7 @@ beforeEach(() => {
     created_at: "2026-04-02T12:00:00Z",
   })
   mockApi.getGameState.mockResolvedValue(activeState)
+  mockApi.recoverPendingGameActions.mockResolvedValue(undefined)
   mockApi.getGamePublicStatus.mockResolvedValue({ game_code: "ABC123", state: "active" })
   mockApi.createGameEventsSource.mockReturnValue(null)
   mockApi.deleteWaitingGame.mockResolvedValue({})
@@ -128,6 +130,57 @@ afterEach(() => {
 })
 
 describe("GamePage", () => {
+  it("renders the committed board while a pending action is being recovered", async () => {
+    let finishRecovery
+    const pending = new Promise((resolve) => { finishRecovery = resolve })
+    mockApi.recoverPendingGameActions.mockImplementationOnce((_, __, onRecovered) => pending.then(onRecovered))
+    mockApi.getGameState.mockResolvedValueOnce(activeState)
+      .mockResolvedValue({ ...activeState, move_number: 2, turn: "black", possible_actions: [] })
+
+    render(<GamePage />)
+
+    expect(await screen.findByText("your move")).toBeInTheDocument()
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(1)
+    expect(mockApi.getGameState).toHaveBeenCalledBefore(mockApi.recoverPendingGameActions)
+    expect(mockApi.recoverPendingGameActions).toHaveBeenCalledWith("g-123", "notifil", expect.any(Function))
+    await act(async () => finishRecovery({ move_done: true }))
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(2)
+    expect(mockApi.recoverPendingGameActions).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps a failed recovery and a recovery from the previous game out of the current poll", async () => {
+    let finishFirstRecovery
+    mockApi.recoverPendingGameActions
+      .mockImplementationOnce((_, __, onRecovered) => new Promise((resolve) => {
+        finishFirstRecovery = () => resolve(onRecovered({ move_done: true }))
+      }))
+      .mockRejectedValueOnce(new Error("Pending action could not be read"))
+    const page = render(<GamePage />)
+    expect(await screen.findByText("your move")).toBeInTheDocument()
+
+    mockParams.gameId = "g-456"
+    page.rerender(<GamePage />)
+    await waitFor(() => expect(mockApi.getGameState).toHaveBeenLastCalledWith("g-456"))
+    const count = mockApi.getGameState.mock.calls.length
+    await act(async () => finishFirstRecovery())
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(count)
+  })
+
+  it("lets the first read settle before refreshing for a fast recovery", async () => {
+    let failFirstRead
+    mockApi.getGameState.mockImplementationOnce(() => new Promise((_, reject) => { failFirstRead = reject }))
+    mockApi.recoverPendingGameActions.mockImplementationOnce((_, __, onRecovered) =>
+      Promise.resolve().then(() => onRecovered({ move_done: true })))
+
+    render(<GamePage />)
+
+    await act(async () => {})
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(1)
+    await act(async () => failFirstRead({ message: "Connection interrupted" }))
+    expect(await screen.findByText("your move")).toBeInTheDocument()
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(2)
+  })
+
   it("shows_signed_in_user_in_header", async () => {
     render(<GamePage />)
 
@@ -895,12 +948,12 @@ describe("GamePage", () => {
       expect(screen.queryByText("Illegal move")).not.toBeInTheDocument()
     })
     await waitFor(() => {
-      expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N", "notifil")
+      expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N")
     })
 
     expect(await screen.findAllByText(/1 pawn try/)).not.toHaveLength(0)
     expect(screen.queryByText(/illegal move/i)).not.toBeInTheDocument()
-    expect(mockApi.getGameState).toHaveBeenCalledWith("2CX43N", "notifil")
+    expect(mockApi.recoverPendingGameActions).toHaveBeenCalledWith("2CX43N", "notifil", expect.any(Function))
   })
 
   it("keeps_wild16_pawn_try_counts_as_announcements_not_numeric_codes", async () => {

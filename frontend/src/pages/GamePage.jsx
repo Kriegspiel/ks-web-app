@@ -6,7 +6,7 @@ import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import usePhantoms, { occupiedSquaresFromFen } from "../hooks/usePhantoms"
 import { announcementSoundCategories, createGameSoundPlayer } from "../gameSounds"
-import { askAny, createGameEventsSource, deleteWaitingGame, getGame, getGamePublicStatus, getGameState, resignGame, submitMove } from "../services/api"
+import { askAny, createGameEventsSource, deleteWaitingGame, getGame, getGamePublicStatus, getGameState, recoverPendingGameActions, resignGame, submitMove } from "../services/api"
 import { FILES, getAllowedMoveTargets, PIECE_ASSETS, RANKS } from "../components/chessboard"
 import { formatRuleVariant } from "../utils/rules"
 import { formatClock, projectClock, reconcileClockSnapshot } from "./gameClock"
@@ -2196,7 +2196,7 @@ export default function GamePage() {
     availablePiecesForSquare,
   } = usePhantoms({ gameId: gameRef, occupiedSquares })
 
-  const pollState = useCallback(async ({ silent = false, preserveViewport = false, force = false } = {}) => {
+  const pollState = useCallback(async ({ silent = false, preserveViewport = false, force = false, recoverPending = true } = {}) => {
     if (!gameRef) {
       return
     }
@@ -2220,7 +2220,18 @@ export default function GamePage() {
 
     const requestedGameRef = gameRef
     try {
-      const state = await getGameState(requestedGameRef, playerId)
+      const stateRequest = getGameState(requestedGameRef)
+      // Recover pending actions independently of the first board read. Each
+      // successful recovery can bring the board up to date on its own.
+      if (recoverPending && playerId) {
+        void recoverPendingGameActions(requestedGameRef, playerId, async () => {
+          await stateRequest.catch(() => {})
+          if (requestedGameRef === previousGameRefRef.current) {
+            void pollState({ silent: true, force: true, recoverPending: false })
+          }
+        }).catch(() => {})
+      }
+      const state = await stateRequest
       if (requestId !== stateRequestIdRef.current || requestedGameRef !== previousGameRefRef.current) {
         return
       }

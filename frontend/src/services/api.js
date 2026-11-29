@@ -127,18 +127,16 @@ export function getTutorHistory(id, start) { return tutorRequest('get', `/exerci
 export function actTutorExercise(id, payload) { return tutorRequest('post', `/exercises/${encodeURIComponent(id)}/actions`, payload) }
 export function removeTutorMemory(payload) { return tutorRequest('post', '/memory/remove', payload) }
 export async function getGamePublicStatus(gameId) { try { const response = await api.get(`/api/game/${encodeURIComponent(gameId)}/public-status`); return response.data } catch (error) { throw normalizeError(error, 'Unable to load game status right now.') } }
-export async function getGameState(gameId, playerId) {
-  if (playerId) {
-    // A transport failure keeps the pending ID. Poll the committed view even
-    // when its original response cannot be recovered on this connection.
-    await recoverGameAction(gameId, playerId, api.post).catch(() => {})
-  }
+export async function getGameState(gameId) {
   try {
     const response = await api.get(`/api/game/${encodeURIComponent(gameId)}/state`)
     return response.data
   } catch (error) {
     throw normalizeError(error, 'Unable to load game state right now.')
   }
+}
+export function recoverPendingGameActions(gameId, playerId, onRecovered) {
+  return recoverGameAction(gameId, playerId, api.post, onRecovered)
 }
 export function gameEventsUrl(gameId) { return `/api/game/${encodeURIComponent(gameId)}/events` }
 export function createGameEventsSource(gameId) {
