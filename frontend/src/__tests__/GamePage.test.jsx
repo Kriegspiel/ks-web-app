@@ -2706,8 +2706,10 @@ describe("GamePage", () => {
       await waitFor(() => expect(button).toBeEnabled())
     })
 
-    it("keeps an answered question disabled if the follow-up game read fails", async () => {
-      mockApi.getGameState.mockResolvedValueOnce(activeState).mockRejectedValue(new Error("Game refresh failed"))
+    it("prevents pawn capture attempts after No even if the follow-up game read fails", async () => {
+      mockApi.getGameState.mockResolvedValueOnce({
+        ...activeState, allowed_moves: ["e4d5", "e4e5", "g1f3"], your_fen: "8/8/8/8/4P3/8/8/4K1N1",
+      }).mockRejectedValue(new Error("Game refresh failed"))
       render(<GamePage />)
 
       const button = await screen.findByRole("button", { name: "Can-I?" })
@@ -2717,6 +2719,14 @@ describe("GamePage", () => {
       expect(button).toBeDisabled()
       fireEvent.click(button)
       expect(mockApi.askAny).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
+      expect(screen.getByRole("button", { name: "Square e5" })).toHaveClass("square--suggested")
+      const diagonal = screen.getByRole("button", { name: "Square d5" })
+      expect(diagonal).not.toHaveClass("square--suggested")
+      fireEvent.click(diagonal)
+      expect(mockApi.submitMove).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole("button", { name: "Square g1" }))
+      expect(screen.getByRole("button", { name: "Square f3" })).toHaveClass("square--suggested")
     })
 
     it("preserves a later turn's question when an earlier answer arrives late", async () => {

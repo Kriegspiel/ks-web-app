@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.21
+
+In Dutch games the board omits pawn capture attempts before the first notice and after a negative Can-I answer. After you hear “No”, the board also applies the answer if the next game refresh is interrupted.
+
 ## 1.6.20
 
 The **Can-I?** button stays visible to both players in Dutch games. It starts disabled, becomes available on eligible turns after the first automatic pawn-capture notice, and disables again as soon as you ask.

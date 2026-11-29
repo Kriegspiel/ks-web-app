@@ -3681,14 +3681,18 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      await askAny(gameRef, playerId)
+      const answer = await askAny(gameRef, playerId)
       if (isDutch) {
-        // An answered question stays used even if the following board read fails.
+        // Honor the confirmed answer even if the following board read fails.
         setGameState((current) => {
           if (current?.__gameRef !== gameRef || current.turn !== gameState.turn || current.move_number !== gameState.move_number) {
             return current
           }
-          return { ...current, possible_actions: current.possible_actions.filter((action) => action !== "ask_any") }
+          const allowedMoves = answer?.has_any === false
+            ? normalizeAllowedMoves(current.allowed_moves).filter((uci) =>
+              uci[0] === uci[2] || pieceAtSquare(current.your_fen, uci.slice(0, 2)).toLowerCase() !== "p")
+            : current.allowed_moves
+          return { ...current, allowed_moves: allowedMoves, possible_actions: current.possible_actions.filter((action) => action !== "ask_any") }
         })
       }
       await pollState({ silent: true, preserveViewport: true, force: true })
