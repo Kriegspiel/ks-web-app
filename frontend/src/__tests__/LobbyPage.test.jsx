@@ -994,7 +994,7 @@ describe("LobbyPage", () => {
     expect(within(rulesetSelect).getByRole("option", { name: "English" })).toBeInTheDocument()
     const rules = within(rulesetSelect).getAllByRole("option").map((option) => option.value)
     expect(rules.slice(-2)).toEqual(["dutch", "crazykrieg"])
-    expect(within(rulesetSelect).getByRole("option", { name: "Dutch / Can-I" })).toBeInTheDocument()
+    expect(within(rulesetSelect).getByRole("option", { name: "Dutch", exact: true })).toHaveValue("dutch")
     expect(within(rulesetSelect).getByRole("option", { name: "CrazyKrieg" })).toBeInTheDocument()
 
     fireEvent.click(await screen.findByLabelText("Bot"))
