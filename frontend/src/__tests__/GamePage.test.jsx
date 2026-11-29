@@ -2653,6 +2653,19 @@ describe("GamePage", () => {
     expect(container.querySelector("main.game-page")).not.toHaveAttribute("aria-live")
   })
 
+  it.each([true, false])("offers Can-I only when the Dutch referee permits it (%s)", async (eligible) => {
+    mockApi.getGame.mockResolvedValue({ game_id: "g-123", game_code: "ABC123", rule_variant: "dutch", state: "active" })
+    mockApi.getGameState.mockResolvedValue({ ...activeState, possible_actions: eligible ? ["move", "ask_any"] : ["move"] })
+    render(<GamePage />)
+    await screen.findByText("Dutch / Can-I")
+    if (eligible) {
+      fireEvent.click(screen.getByRole("button", { name: "Can-I?" }))
+      await waitFor(() => expect(mockApi.askAny).toHaveBeenCalledWith("g-123", "notifil"))
+    } else {
+      expect(screen.queryByRole("button", { name: "Can-I?" })).not.toBeInTheDocument()
+    }
+  })
+
   it("asks_the_referee_and_repolls", async () => {
     render(<GamePage />)
 
@@ -2967,7 +2980,7 @@ describe("GamePage", () => {
   })
 
   it("renders_all_backend_allowed_moves_even_when_referee_log_says_has_any", async () => {
-    mockApi.getGameState.mockResolvedValueOnce({
+    mockApi.getGameState.mockResolvedValue({
       ...activeState,
       your_fen: "8/8/8/8/8/8/8/4K3",
       allowed_moves: ["e4d5", "e4e5", "e4f5"],

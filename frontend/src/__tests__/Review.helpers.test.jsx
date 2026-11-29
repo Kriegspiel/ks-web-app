@@ -3,6 +3,17 @@ import { describe, expect, it, vi } from "vitest"
 import { __reviewPageInternals as h } from "../pages/Review.jsx"
 
 describe("ReviewPage helper functions", () => {
+  it("replays Dutch notices on the correct turn, public answers, marked captures and knight checks", () => {
+    const groups = h.buildPlyGroups([
+      { color: "black", ply: 2, move_done: true, answer: { main: "REGULAR_MOVE", can_i_notice: "white" } },
+      { color: "white", ply: 3, move_done: true, answer: { main: "CAPTURE_DONE", with_can_i: true, capture_square: "d5", special: "CHECK_KNIGHT" } },
+    ], "dutch")
+    expect(h.groupAnnouncements(groups[1])).toEqual(["White can capture with a pawn", "Capture with Can-I at D5", "Knight check"])
+    expect(h.moveAnnouncements({ question_type: "ASK_ANY", answer: { main: "HAS_ANY" } }, "dutch")).toEqual(["Can-I? Yes"])
+    expect(h.moveAnnouncements({ question_type: "ASK_ANY", answer: { main: "NO_ANY" } }, "dutch")).toEqual(["Can-I? No"])
+    expect(h.moveAnnouncements({ question_type: "ASK_ANY" }, "dutch")).toEqual([])
+  })
+
   it("formats announcements, groups, rows, results, dates, and ratings", () => {
     expect(h.formatAnnouncement("")).toBe("")
     expect(h.formatAnnouncement("CHECK_FILE")).toBe("Check on file")

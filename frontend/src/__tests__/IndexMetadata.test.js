@@ -7,7 +7,7 @@ const indexHtml = readFileSync(indexHtmlPath, "utf8")
 
 describe("index.html social metadata", () => {
   it("publishes_large_social_preview_tags_for_link_cards", () => {
-    expect(indexHtml).toContain('<meta name="description" content="Play hidden-information chess online with Berkeley, Cincinnati, Wild 16, RAND, English, and CrazyKrieg rulesets." />')
+    expect(indexHtml).toContain('<meta name="description" content="Play hidden-information chess online with Berkeley, Cincinnati, Wild 16, RAND, English, Dutch / Can-I, and CrazyKrieg rulesets." />')
     expect(indexHtml).toContain('<link rel="canonical" href="https://app.kriegspiel.org/" />')
     expect(indexHtml).toContain('<meta property="og:image:width" content="1200" />')
     expect(indexHtml).toContain('<meta property="og:image:height" content="630" />')

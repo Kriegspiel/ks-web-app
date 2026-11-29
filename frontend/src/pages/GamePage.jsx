@@ -8,7 +8,7 @@ import usePhantoms, { occupiedSquaresFromFen } from "../hooks/usePhantoms"
 import { announcementSoundCategories, createGameSoundPlayer } from "../gameSounds"
 import { askAny, createGameEventsSource, deleteWaitingGame, getGame, getGamePublicStatus, getGameState, recoverPendingGameActions, resignGame, submitMove } from "../services/api"
 import { FILES, getAllowedMoveTargets, PIECE_ASSETS, RANKS } from "../components/chessboard"
-import { formatRuleVariant } from "../utils/rules"
+import { formatNextTurnPawnAnnouncement, formatRuleVariant } from "../utils/rules"
 import { formatClock, projectClock, reconcileClockSnapshot } from "./gameClock"
 import "./GamePage.css"
 
@@ -64,7 +64,7 @@ const GAME_SOUND_MUTE_STORAGE_KEY = "game_page_sounds_muted"
 const CLOCK_TICK_INTERVAL_MS = 250
 const MOBILE_GAME_BREAKPOINT_PX = 760
 const REFEREE_LOG_STICKY_SCROLL_THRESHOLD_PX = 48
-const ASK_ANY_RULE_VARIANTS = new Set(["berkeley_any", "english", "crazykrieg"])
+const ASK_ANY_RULE_VARIANTS = new Set(["berkeley_any", "english", "dutch", "crazykrieg"])
 const OPPONENT_STARTING_PHANTOMS = {
   white: {
     a1: "r",
@@ -135,6 +135,7 @@ const REFEREE_MAIN_ANNOUNCEMENT_TEXT = {
   CHECK_DOUBLE: "Double check",
 }
 const REFEREE_CODE_KEYS = [
+  "announcement",
   "main",
   "main_announcement",
   "code",
@@ -157,7 +158,7 @@ const CURRENT_MESSAGE_PART_PRIORITY = {
   other: 60,
 }
 const CURRENT_MESSAGE_LIVE_STATUS_KEYS = new Set(["illegal move", "submitting move", "your move", "opponent's move"])
-const CURRENT_MESSAGE_TURN_START_STATUS = new Set(["has pawn captures", "has pawn capture", "no pawn captures"])
+const CURRENT_MESSAGE_TURN_START_STATUS = new Set(["has pawn captures", "has pawn capture", "no pawn captures", "white can capture with a pawn", "black can capture with a pawn"])
 
 function isIllegalMoveActionError(value) {
   return typeof value === "string" && value.toLowerCase().startsWith("illegal move")
@@ -258,41 +259,14 @@ function getRefereeCode(value) {
   return null
 }
 
-function formatNextTurnPawnAnnouncementData({ nextTurnPawnTries, nextTurnHasPawnCapture, nextTurnPawnTrySquares }) {
-  if (Array.isArray(nextTurnPawnTrySquares)) {
-    const squares = nextTurnPawnTrySquares
-      .filter((square) => typeof square === "string" && /^[a-h][1-8]$/i.test(square.trim()))
-      .map((square) => square.trim().toUpperCase())
-    if (!squares.length) {
-      return "No pawn captures"
-    }
-    return squares.length === 1 ? `Pawn try from ${squares[0]}` : `Pawn tries from ${squares.join(", ")}`
-  }
-
-  if (Number.isInteger(nextTurnPawnTries)) {
-    if (nextTurnPawnTries <= 0) {
-      return "No pawn captures"
-    }
-    return nextTurnPawnTries === 1 ? "1 pawn try" : `${nextTurnPawnTries} pawn tries`
-  }
-
-  if (nextTurnHasPawnCapture === true) {
-    return "Has pawn capture"
-  }
-  if (nextTurnHasPawnCapture === false) {
-    return "No pawn captures"
-  }
-
-  return ""
-}
-
-function formatRefereeCode(code, captureSquare, capturedPieceAnnouncement = "", enPassantAnnounced = false) {
+function formatRefereeCode(code, captureSquare, capturedPieceAnnouncement = "", enPassantAnnounced = false, withCanI = false) {
   const text = REFEREE_MAIN_ANNOUNCEMENT_TEXT[code]
   if (!text) {
     return ""
   }
 
   if (code === 3 || code === "CAPTURE_DONE") {
+    if (withCanI && captureSquare) return `Capture with Can-I at ${captureSquare}`
     if (enPassantAnnounced) {
       return captureSquare ? "En passant capture at " + captureSquare : "En passant capture"
     }
@@ -350,13 +324,7 @@ function collectLogText(value, output) {
     const captureSquare = REFEREE_CAPTURE_SQUARE_KEYS.map((key) => formatCaptureSquare(value[key])).find(Boolean)
     const capturedPieceAnnouncement =
       typeof value.captured_piece_announcement === "string" ? value.captured_piece_announcement : ""
-	    const nextTurnMessage = formatNextTurnPawnAnnouncementData({
-	      nextTurnPawnTries: Number.isInteger(value.next_turn_pawn_tries) ? value.next_turn_pawn_tries : null,
-	      nextTurnHasPawnCapture:
-        /* v8 ignore next -- @preserve defensive shape normalization; rendered flows pass booleans or omit the field. */
-	        typeof value.next_turn_has_pawn_capture === "boolean" ? value.next_turn_has_pawn_capture : null,
-	      nextTurnPawnTrySquares: Array.isArray(value.next_turn_pawn_try_squares) ? value.next_turn_pawn_try_squares : null,
-	    })
+    const nextTurnMessage = formatNextTurnPawnAnnouncement(value)
     const droppedPieceMessage = formatDroppedPieceAnnouncement(value.dropped_piece_announcement)
     const promotionMessage = value.promotion_announced === true ? "Promotion" : ""
     const enPassantAnnounced = value.en_passant_announced === true
@@ -367,6 +335,7 @@ function collectLogText(value, output) {
         index === 0 ? captureSquare : "",
         index === 0 ? capturedPieceAnnouncement : "",
         index === 0 && enPassantAnnounced,
+        index === 0 && value.with_can_i === true,
       )
       output.push(formatted)
     })
@@ -384,7 +353,7 @@ function collectLogText(value, output) {
       if (REFEREE_CAPTURE_SQUARE_KEYS.includes(key) || key === "captured_piece_announcement" || key === "dropped_piece_announcement") {
         return
       }
-      if (key === "next_turn_pawn_tries" || key === "next_turn_has_pawn_capture" || key === "next_turn_pawn_try_squares" || key === "promotion_announced" || key === "en_passant_announced") {
+      if (key === "can_i_notice" || key === "with_can_i" || key === "next_turn_pawn_tries" || key === "next_turn_has_pawn_capture" || key === "next_turn_pawn_try_squares" || key === "promotion_announced" || key === "en_passant_announced") {
         return
       }
       if (REFEREE_CODE_KEYS.includes(key) && getRefereeCode(item)) {
@@ -400,9 +369,12 @@ function getLogEntryTexts(entry) {
     return []
   }
 
+  if ((entry.prompt === "Can-I?" || entry.prompt === "Opponent asked Can-I?") && Array.isArray(entry.messages)) {
+    return entry.messages.map((answer) => `Can-I? ${answer}`)
+  }
   const output = []
   const candidates = [
-    entry.announcement,
+    entry.with_can_i && entry.capture_square ? formatRefereeCode(entry.announcement, formatCaptureSquare(entry.capture_square), "", false, true) : entry.announcement,
     entry.announcements,
     entry.message,
     entry.messages,
@@ -421,12 +393,7 @@ function getLogEntryTexts(entry) {
   ]
 
   candidates.forEach((candidate) => collectLogText(candidate, output))
-  const nextTurnMessage = formatNextTurnPawnAnnouncementData({
-    nextTurnPawnTries: Number.isInteger(entry.next_turn_pawn_tries) ? entry.next_turn_pawn_tries : null,
-    nextTurnHasPawnCapture:
-      typeof entry.next_turn_has_pawn_capture === "boolean" ? entry.next_turn_has_pawn_capture : null,
-    nextTurnPawnTrySquares: Array.isArray(entry.next_turn_pawn_try_squares) ? entry.next_turn_pawn_try_squares : null,
-  })
+  const nextTurnMessage = formatNextTurnPawnAnnouncement(entry)
   if (nextTurnMessage) {
     output.push(nextTurnMessage)
   }
@@ -631,6 +598,12 @@ function normalizeCurrentMessagePart(message) {
     return { key: "move_complete", text: "move complete", priority: CURRENT_MESSAGE_PART_PRIORITY.move_complete }
   }
 
+  if (normalized === "white can capture with a pawn" || normalized === "black can capture with a pawn") {
+    return { key: "has_pawn_capture", text: normalized, priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
+  }
+  if (normalized === "can-i? yes" || normalized === "can-i? no") {
+    return { key: normalized.endsWith("yes") ? "has_any" : "no_any", text: trimmed, priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
+  }
   if (normalized === "has pawn captures") {
     return { key: "has_any", text: "has pawn captures", priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
   }
@@ -660,6 +633,11 @@ function normalizeCurrentMessagePart(message) {
       text: trimmed.toLowerCase(),
       priority: CURRENT_MESSAGE_PART_PRIORITY.has_any,
     }
+  }
+
+  const canICapture = normalized.match(/^capture with can-i at ([a-h][1-8])$/)
+  if (canICapture) {
+    return { key: `capture-${canICapture[1]}`, text: `capture with Can-I at ${canICapture[1]}`, priority: CURRENT_MESSAGE_PART_PRIORITY.capture }
   }
 
   const captureMatch = normalized.match(/^(pawn captured|piece captured|knight captured|bishop captured|rook captured|queen captured|capture(?: done)?)(?: at)? ([a-h][1-8])$/i)
@@ -1065,7 +1043,7 @@ function getCaptureSquareFromTexts(messages = []) {
     if (typeof message !== "string") {
       return ""
     }
-    const match = message.match(/(?:pawn captured|piece captured|knight captured|bishop captured|rook captured|queen captured|capture(?: done)?) at ([a-h][1-8])/i)
+    const match = message.match(/(?:pawn captured|piece captured|knight captured|bishop captured|rook captured|queen captured|capture(?: done| with can-i)?) at ([a-h][1-8])/i)
     return match ? formatCaptureSquare(match[1]) : ""
   }).find(Boolean) ?? ""
 }
@@ -1913,7 +1891,7 @@ function isTurnStartStatusText(text) {
 }
 
 function isAskAnyPromptText(text) {
-  return /^(ask any pawn captures|opponent asked any pawn captures)$/i.test(String(text || "").trim())
+  return /^(ask any pawn captures|opponent asked any pawn captures|can-i\?|opponent asked can-i\?)$/i.test(String(text || "").trim())
 }
 
 function getTurnEntryMessages(entry) {
@@ -2024,7 +2002,7 @@ export const __gamePageInternals = Object.freeze({
   formatCurrentMessageAccessibleText,
   formatDroppedPieceAnnouncement,
   formatDuration,
-  formatNextTurnPawnAnnouncementData,
+  formatNextTurnPawnAnnouncement,
   formatRatingTransition,
   formatRefereeCode,
   formatRefereeEntryText,
@@ -2632,7 +2610,7 @@ export default function GamePage() {
   const showAskAny =
     !isCompleted &&
     gameState?.state === "active" &&
-    askAnySupported
+    askAnySupported && (gameMeta?.rule_variant !== "dutch" || possibleActions.includes("ask_any"))
   const canAskAny = showAskAny && possibleActions.includes("ask_any") && !submittingAction
   const canResign = !isCompleted && gameState?.state === "active" && !submittingAction
   const canCloseWaitingGame = !isCompleted && gameState?.state === "waiting" && !submittingAction
@@ -4035,7 +4013,7 @@ export default function GamePage() {
               {showAskAny ? (
                 <div className="game-actions" aria-label="Game actions">
                   <button type="button" onClick={handleAskAny} disabled={!canAskAny}>
-                    Any pawn captures?
+                    {gameMeta?.rule_variant === "dutch" ? "Can-I?" : "Any pawn captures?"}
                   </button>
                 </div>
               ) : null}

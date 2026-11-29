@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.18 — Play Dutch / Can-I
+
+Choose Dutch / Can-I when creating a human game. Both players see the first pawn opportunity, later Can-I answers, and conditional capture calls in play and review.
+
 ## 1.6.17
 
 - Open the Dutch / Can-I footer link on the public rules website, immediately before CrazyKrieg, and include it in the required rules links.
