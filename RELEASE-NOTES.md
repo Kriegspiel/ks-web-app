@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.20
+
+The **Can-I?** button stays visible to both players in Dutch games. It starts disabled, becomes available on eligible turns after the first automatic pawn-capture notice, and disables again as soon as you ask.
+
 ## 1.6.19
 
 The lobby lists the Dutch / Can-I ruleset as **Dutch**.
