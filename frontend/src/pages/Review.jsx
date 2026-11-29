@@ -6,7 +6,7 @@ import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, ove
 import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { getGameReview } from "../services/api"
-import { formatRuleVariant } from "../utils/rules"
+import { formatNextTurnPawnAnnouncement, formatRuleVariant } from "../utils/rules"
 import { formatClock } from "./gameClock"
 import "./Review.css"
 
@@ -50,7 +50,8 @@ const DROP_PIECE_LABELS = {
 const DEFAULT_CLOCK_BASE_SECONDS = 25 * 60
 const DEFAULT_CLOCK_INCREMENT_SECONDS = 10
 
-function formatAnnouncement(code) {
+function formatAnnouncement(code, ruleVariant) {
+  if (ruleVariant === "dutch" && code === "CHECK_KNIGHT") return "Knight check"
   if (typeof code !== "string" || code.trim().length === 0) {
     return ""
   }
@@ -63,37 +64,6 @@ function isCaptureAnnouncement(code) {
   return normalized === "CAPTURE_DONE" || normalized === "3"
 }
 
-function formatNextTurnPawnAnnouncement(answer) {
-  const pawnTrySquares = Array.isArray(answer?.next_turn_pawn_try_squares)
-    ? answer.next_turn_pawn_try_squares
-      .filter((square) => typeof square === "string" && /^[a-h][1-8]$/i.test(square.trim()))
-      .map((square) => square.trim().toUpperCase())
-    : null
-  if (pawnTrySquares) {
-    if (!pawnTrySquares.length) {
-      return "No pawn captures"
-    }
-    return pawnTrySquares.length === 1 ? `Pawn try from ${pawnTrySquares[0]}` : `Pawn tries from ${pawnTrySquares.join(", ")}`
-  }
-
-  const pawnTries = answer?.next_turn_pawn_tries
-  if (typeof pawnTries === "number" && Number.isInteger(pawnTries)) {
-    if (pawnTries <= 0) {
-      return "No pawn captures"
-    }
-    return pawnTries === 1 ? "1 pawn try" : `${pawnTries} pawn tries`
-  }
-
-  if (answer?.next_turn_has_pawn_capture === true) {
-    return "Has pawn capture"
-  }
-  if (answer?.next_turn_has_pawn_capture === false) {
-    return "No pawn captures"
-  }
-
-  return ""
-}
-
 function formatCaptureAnnouncement(answer) {
   const main = formatAnnouncement(answer?.main)
   const captureSquare = typeof answer?.capture_square === "string" ? answer.capture_square.trim().toUpperCase() : ""
@@ -101,6 +71,7 @@ function formatCaptureAnnouncement(answer) {
     return main
   }
 
+  if (answer?.with_can_i && captureSquare) return `Capture with Can-I at ${captureSquare}`
   if (answer?.en_passant_announced === true) {
     return captureSquare ? `En passant capture at ${captureSquare}` : "En passant capture"
   }
@@ -123,7 +94,7 @@ function formatCaptureAnnouncement(answer) {
   return captureLabel
 }
 
-function moveAnnouncements(move) {
+function moveAnnouncements(move, ruleVariant) {
   if (!move) {
     return []
   }
@@ -134,11 +105,15 @@ function moveAnnouncements(move) {
     return []
   }
 
+  if (ruleVariant === "dutch" && questionType === "ASK_ANY") {
+    if (move.answer?.main === "HAS_ANY") return ["Can-I? Yes"]
+    if (move.answer?.main === "NO_ANY") return ["Can-I? No"]
+  }
   const main = formatCaptureAnnouncement(move?.answer)
-  const special = formatAnnouncement(move?.answer?.special)
+  const special = formatAnnouncement(move?.answer?.special, ruleVariant)
   const checks = String(move?.answer?.special ?? "").toUpperCase() === "CHECK_DOUBLE"
     && Array.isArray(move?.answer?.checks)
-    ? move.answer.checks.map((check) => formatAnnouncement(check))
+    ? move.answer.checks.map((check) => formatAnnouncement(check, ruleVariant))
     : []
   const items = [...new Set([main, special, ...checks].filter(Boolean))]
 
@@ -165,7 +140,7 @@ function groupAnnouncements(group) {
 
   return [
     ...(group.turnStartAnnouncements ?? []),
-    ...group.moves.flatMap((move) => moveAnnouncements(move)),
+    ...group.moves.flatMap((move) => moveAnnouncements(move, group.ruleVariant)),
   ]
 }
 
@@ -177,7 +152,7 @@ function formatPlySummary(group) {
   return groupAnnouncements(group).join(" · ")
 }
 
-function buildPlyGroups(moves) {
+function buildPlyGroups(moves, ruleVariant) {
   const groups = []
   let pendingTurnStartAnnouncement = ""
 
@@ -196,6 +171,7 @@ function buildPlyGroups(moves) {
     }
 
     groups.push({
+      ruleVariant,
       id: `${color}-${move?.ply ?? groups.length + 1}`,
       color,
       moves: [move],
@@ -218,8 +194,8 @@ function buildPlyGroups(moves) {
   }))
 }
 
-function buildMoveRows(moves) {
-  const groups = buildPlyGroups(moves)
+function buildMoveRows(moves, ruleVariant) {
+  const groups = buildPlyGroups(moves, ruleVariant)
   const rows = []
 
   for (let index = 0; index < groups.length; index += 2) {
@@ -928,8 +904,8 @@ export default function ReviewPage() {
     }
   }, [gameRef])
 
-  const plyGroups = useMemo(() => buildPlyGroups(moves), [moves])
-  const moveRows = useMemo(() => buildMoveRows(moves), [moves])
+  const plyGroups = useMemo(() => buildPlyGroups(moves, game?.rule_variant), [moves, game?.rule_variant])
+  const moveRows = useMemo(() => buildMoveRows(moves, game?.rule_variant), [moves, game?.rule_variant])
   const reviewLogSummary = useMemo(() => formatReviewLogSummary(moveRows), [moveRows])
   const maxGroupIndex = Math.max(plyGroups.length - 1, -1)
   const finalGroup = maxGroupIndex >= 0 ? plyGroups[maxGroupIndex] : null

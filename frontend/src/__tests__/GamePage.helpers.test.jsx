@@ -7,6 +7,24 @@ afterEach(() => {
 })
 
 describe("GamePage helper functions", () => {
+  it("preserves the Dutch public wording and tracks the announced capture square", () => {
+    expect(h.getLogEntryTexts({ announcement: "CAPTURE_DONE", with_can_i: true, capture_square: "d5" })).toEqual(["Capture with Can-I at D5"])
+    expect(h.getLogEntryTexts({ answer: { announcement: "CAPTURE_DONE", with_can_i: true, capture_square: "d5", can_i_notice: "black" } })).toEqual(["Capture with Can-I at D5", "Black can capture with a pawn"])
+    expect(h.getLogEntryTexts({ prompt: "Can-I?", message: "Can-I? — Yes" })).toEqual(["Can-I? — Yes"])
+    expect(h.getLogEntryTexts({ can_i_notice: "white" })).toEqual(["White can capture with a pawn"])
+    expect(h.normalizeCurrentMessagePart("Capture with Can-I at D5").text).toBe("capture with Can-I at d5")
+    expect(h.getCaptureSquareFromTexts(["Capture with Can-I at D5"])).toBe("D5")
+    for (const color of ["White", "Black"]) {
+      expect(h.normalizeCurrentMessagePart(`${color} can capture with a pawn`).key).toBe("has_pawn_capture")
+    }
+    for (const answer of ["Yes", "No"]) {
+      const prompt = answer === "Yes" ? "Can-I?" : "Opponent asked Can-I?"
+      const texts = h.getLogEntryTexts({ prompt, message: `${prompt} — ${answer}`, messages: [answer] })
+      expect(texts).toEqual([`Can-I? ${answer}`])
+      expect(h.normalizeCurrentMessagePart(texts[0]).text).toBe(`Can-I? ${answer}`)
+    }
+  })
+
   it.each([
     ["Pawn tries from B7, D7", ["Pawn tries from B7, D7"]],
     ["Pawn tries from b7, d7, f7, Move complete", ["Pawn tries from b7, d7, f7", "Move complete"]],
@@ -73,15 +91,15 @@ describe("GamePage helper functions", () => {
     expect(h.getRefereeCode("3")).toBe("3")
     expect(h.getRefereeCode("03")).toBe(3)
     expect(h.getRefereeCode("99")).toBeNull()
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTrySquares: ["bad"] })).toBe("No pawn captures")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTrySquares: ["a2"] })).toBe("Pawn try from A2")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTrySquares: ["a2", "b3"] })).toBe("Pawn tries from A2, B3")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTries: 0 })).toBe("No pawn captures")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTries: 1 })).toBe("1 pawn try")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnPawnTries: 2 })).toBe("2 pawn tries")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnHasPawnCapture: true })).toBe("Has pawn capture")
-    expect(h.formatNextTurnPawnAnnouncementData({ nextTurnHasPawnCapture: false })).toBe("No pawn captures")
-    expect(h.formatNextTurnPawnAnnouncementData({})).toBe("")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_try_squares: ["bad"] })).toBe("No pawn captures")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_try_squares: ["a2"] })).toBe("Pawn try from A2")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_try_squares: ["a2", "b3"] })).toBe("Pawn tries from A2, B3")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_tries: 0 })).toBe("No pawn captures")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_tries: 1 })).toBe("1 pawn try")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_pawn_tries: 2 })).toBe("2 pawn tries")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_has_pawn_capture: true })).toBe("Has pawn capture")
+    expect(h.formatNextTurnPawnAnnouncement({ next_turn_has_pawn_capture: false })).toBe("No pawn captures")
+    expect(h.formatNextTurnPawnAnnouncement({})).toBe("")
     expect(h.formatRefereeCode("missing", "")).toBe("")
     expect(h.formatRefereeCode(3, "E5", "knight")).toBe("Knight captured at E5")
     expect(h.formatRefereeCode(3, "E5", 7)).toBe("Capture at E5")
