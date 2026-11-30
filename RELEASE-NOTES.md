@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.22
+
+In Dutch games, both players see **Can-I? Yes** or **Can-I? No** in Current Message. The reply stays with the turn where the question was asked, even after an illegal attempt or a completed move.
+
 ## 1.6.21
 
 In Dutch games the board omits pawn capture attempts before the first notice and after a negative Can-I answer. After you hear “No”, the board also applies the answer if the next game refresh is interrupted.

@@ -149,8 +149,7 @@ const REFEREE_CODE_KEYS = [
 ]
 const REFEREE_CAPTURE_SQUARE_KEYS = ["capture_square", "capture_at_square", "captured_square", "target_square", "square"]
 const CURRENT_MESSAGE_PART_PRIORITY = {
-  has_any: 10,
-  no_any: 10,
+  pawn: 10,
   illegal_move: 20,
   move_complete: 30,
   capture: 40,
@@ -158,7 +157,13 @@ const CURRENT_MESSAGE_PART_PRIORITY = {
   other: 60,
 }
 const CURRENT_MESSAGE_LIVE_STATUS_KEYS = new Set(["illegal move", "submitting move", "your move", "opponent's move"])
-const CURRENT_MESSAGE_TURN_START_STATUS = new Set(["has pawn captures", "has pawn capture", "no pawn captures", "white can capture with a pawn", "black can capture with a pawn"])
+const PAWN_HINT_KEYS = new Map([
+  ["has pawn captures", "has_any"],
+  ["no pawn captures", "no_any"],
+  ["has pawn capture", "has_pawn_capture"],
+  ["white can capture with a pawn", "has_pawn_capture"],
+  ["black can capture with a pawn", "has_pawn_capture"],
+])
 
 function isIllegalMoveActionError(value) {
   return typeof value === "string" && value.toLowerCase().startsWith("illegal move")
@@ -598,22 +603,14 @@ function normalizeCurrentMessagePart(message) {
     return { key: "move_complete", text: "move complete", priority: CURRENT_MESSAGE_PART_PRIORITY.move_complete }
   }
 
-  if (normalized === "white can capture with a pawn" || normalized === "black can capture with a pawn") {
-    return { key: "has_pawn_capture", text: normalized, priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
-  }
-  if (normalized === "can-i? yes" || normalized === "can-i? no") {
-    return { key: normalized.endsWith("yes") ? "has_any" : "no_any", text: trimmed, priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
-  }
-  if (normalized === "has pawn captures") {
-    return { key: "has_any", text: "has pawn captures", priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
+  const canIReply = normalized.match(/^(?:opponent asked )?can-i\? (?:— )?(yes|no)$/)
+  if (canIReply) {
+    return { key: "can_i_reply", text: canIReply[1] === "yes" ? "Can-I? Yes" : "Can-I? No", priority: CURRENT_MESSAGE_PART_PRIORITY.pawn }
   }
 
-  if (normalized === "has pawn capture") {
-    return { key: "has_pawn_capture", text: "has pawn capture", priority: CURRENT_MESSAGE_PART_PRIORITY.has_any }
-  }
-
-  if (normalized === "no pawn captures") {
-    return { key: "no_any", text: "no pawn captures", priority: CURRENT_MESSAGE_PART_PRIORITY.no_any }
+  const pawnHint = PAWN_HINT_KEYS.get(normalized)
+  if (pawnHint) {
+    return { key: pawnHint, text: normalized, priority: CURRENT_MESSAGE_PART_PRIORITY.pawn }
   }
 
   const pawnTryMatch = normalized.match(/^(\d+) pawn tr(?:y|ies)$/i)
@@ -622,7 +619,7 @@ function normalizeCurrentMessagePart(message) {
     return {
       key: `pawn-tries-${count}`,
       text: count === 1 ? "1 pawn try" : `${count} pawn tries`,
-      priority: CURRENT_MESSAGE_PART_PRIORITY.has_any,
+      priority: CURRENT_MESSAGE_PART_PRIORITY.pawn,
     }
   }
 
@@ -631,7 +628,7 @@ function normalizeCurrentMessagePart(message) {
     return {
       key: `pawn-try-squares-${pawnTrySquaresMatch[1]}`,
       text: trimmed.toLowerCase(),
-      priority: CURRENT_MESSAGE_PART_PRIORITY.has_any,
+      priority: CURRENT_MESSAGE_PART_PRIORITY.pawn,
     }
   }
 
@@ -709,42 +706,31 @@ function summarizeCurrentMessageParts(messages = []) {
 }
 
 function summarizeCurrentMessageSideEntries(entries = []) {
-  const messages = (Array.isArray(entries) ? entries : []).flatMap((entry) => {
-    if (Array.isArray(entry?.messages)) {
-      return entry.messages
-    }
-    if (typeof entry?.text === "string" && entry.text.trim()) {
-      return [entry.text]
-    }
-    if (typeof entry === "string" && entry.trim()) {
-      return [entry]
-    }
-    return []
-  })
-
-  /* v8 ignore next -- @preserve messages is produced by Array.flatMap above; this guard keeps the helper defensive. */
-  const parts = (Array.isArray(messages) ? messages : [])
-    .flatMap((message) => splitCurrentMessageParts(message))
+  const parts = (Array.isArray(entries) ? entries : [])
+    .flatMap((entry) => Array.isArray(entry?.messages) ? entry.messages : [entry?.text ?? entry])
+    .flatMap(splitCurrentMessageParts)
     .map(normalizeCurrentMessagePart)
     .filter(Boolean)
 
   let pawnCaptureState = ""
+  let canIReply = ""
   let moveCompleted = false
   let hasAttemptOutcome = false
   let captureText = ""
-  const checkTexts = []
-  const seenChecks = new Set()
-  const otherTexts = []
-  const seenOther = new Set()
+  const checkTexts = new Set()
+  const otherTexts = new Set()
   let lastPartKey = ""
 
   parts.forEach((part) => {
     lastPartKey = part.key
 
+    if (part.key === "can_i_reply") {
+      canIReply = part.text
+      return
+    }
+
     if (
-      part.key === "has_any" ||
-      part.key === "has_pawn_capture" ||
-      part.key === "no_any" ||
+      PAWN_HINT_KEYS.has(part.text) ||
       part.key.startsWith("pawn-tries-") ||
       part.key.startsWith("pawn-try-squares-")
     ) {
@@ -771,20 +757,14 @@ function summarizeCurrentMessageSideEntries(entries = []) {
 
     if (part.key.startsWith("check-")) {
       hasAttemptOutcome = true
-      if (!seenChecks.has(part.key)) {
-        seenChecks.add(part.key)
-        checkTexts.push(part.text)
-      }
+      checkTexts.add(part.text)
       return
     }
 
-    if (!seenOther.has(part.key)) {
-      seenOther.add(part.key)
-      otherTexts.push(part.text)
-    }
+    otherTexts.add(part.text)
   })
 
-  const summary = []
+  const summary = canIReply ? [canIReply] : []
   if (pawnCaptureState && !hasAttemptOutcome) {
     summary.push(pawnCaptureState)
   }
@@ -831,7 +811,7 @@ function buildCurrentMessageHistorySegments(turns) {
 
 function isTurnStartStatusSegment(segment) {
   return Array.isArray(segment?.parts) && segment.parts.length > 0 && segment.parts.every((part) => (
-    CURRENT_MESSAGE_TURN_START_STATUS.has(part) || /^\d+ pawn tr(?:y|ies)$/i.test(part) || /^pawn tr(?:y|ies) from\b/i.test(part)
+    PAWN_HINT_KEYS.has(part) || /^\d+ pawn tr(?:y|ies)$/i.test(part) || /^pawn tr(?:y|ies) from\b/i.test(part)
   ))
 }
 
@@ -858,7 +838,7 @@ function currentTurnStatusText({ turnColor, yourColor, canMove, waitingForOppone
 }
 
 function buildCurrentMessageSegments({ turns, turnColor, moveNumber = 1, yourColor, canMove, waitingForOpponent, actionError, submittingAction }) {
-  const historySegments = buildCurrentMessageHistorySegments(turns)
+  const segments = buildCurrentMessageHistorySegments(turns)
   const currentColor = normalizeLogColor(turnColor)
   const illegalMoveActive = isIllegalMoveActionError(actionError)
   const liveText = illegalMoveActive
@@ -867,45 +847,27 @@ function buildCurrentMessageSegments({ turns, turnColor, moveNumber = 1, yourCol
       ? "submitting move"
       : currentTurnStatusText({ turnColor: currentColor, yourColor, canMove, waitingForOpponent })
 
-  if (!liveText || !currentColor) {
-    return historySegments.slice(-3)
-  }
-
-  const nextSegments = [...historySegments]
-  const lastSegment = nextSegments.at(-1) ?? null
-
-  if (lastSegment && lastSegment.color === currentColor) {
-    if (liveText === "your move" || liveText === "opponent's move") {
-      if (isTurnStartStatusSegment(lastSegment)) {
-        const parts = summarizeCurrentMessageParts([...lastSegment.parts, liveText])
-        nextSegments[nextSegments.length - 1] = {
-          ...lastSegment,
-          parts,
-          text: parts.join(", "),
-        }
+  if (liveText && currentColor) {
+    const last = segments.at(-1)
+    if (last?.color === currentColor) {
+      const turnStatus = liveText === "your move" || liveText === "opponent's move"
+      if (!turnStatus || isTurnStartStatusSegment(last)) {
+        const previous = last.parts.filter((part) => !CURRENT_MESSAGE_LIVE_STATUS_KEYS.has(part))
+        last.parts = summarizeCurrentMessageParts([...previous, liveText])
+        last.text = last.parts.join(", ")
       }
-      return nextSegments.slice(-3)
+    } else {
+      segments.push({
+        key: `live-${currentColor}-${liveText}`,
+        color: currentColor,
+        // The API counter advances each ply; referee turns use full move numbers.
+        turnNumber: Math.ceil(moveNumber / 2),
+        parts: [liveText],
+        text: liveText,
+      })
     }
-
-    const withoutLiveStatus = lastSegment.parts.filter((part) => !CURRENT_MESSAGE_LIVE_STATUS_KEYS.has(part))
-    const parts = summarizeCurrentMessageParts([...withoutLiveStatus, liveText])
-    nextSegments[nextSegments.length - 1] = {
-      ...lastSegment,
-      parts,
-      text: parts.join(", "),
-    }
-    return nextSegments.slice(-3)
   }
-
-  nextSegments.push({
-    key: `live-${currentColor}-${liveText}`,
-    color: currentColor,
-    // The API counter advances each ply; referee turns use full move numbers.
-    turnNumber: Math.ceil(moveNumber / 2),
-    parts: [liveText],
-    text: liveText,
-  })
-  return nextSegments.slice(-3)
+  return segments.slice(-3)
 }
 
 function formatCurrentMessageAccessibleText(segments) {
@@ -1069,17 +1031,12 @@ function normalizeAnnouncementItem(entry) {
     return null
   }
 
-  const prompt = typeof entry.prompt === "string" && entry.prompt.trim() ? entry.prompt.trim() : ""
-  const message = typeof entry.message === "string" && entry.message.trim() ? entry.message.trim() : ""
+  const prompt = typeof entry.prompt === "string" ? entry.prompt.trim() : ""
   const moveUci = typeof entry.move_uci === "string" ? entry.move_uci.trim().toLowerCase() : ""
   const captureSquare = getEntryCaptureSquare(entry) || getCaptureSquareFromTexts(texts)
   const text = formatRefereeEntryText({ messages: texts, moveUci })
 
-  if (message) {
-    return { text, messages: texts, prompt, moveUci, captureSquare }
-  }
-
-  if (prompt) {
+  if (prompt || (typeof entry.message === "string" && entry.message.trim())) {
     return { text, messages: texts, prompt, moveUci, captureSquare }
   }
 
@@ -1884,7 +1841,7 @@ function isTurnStartStatusText(text) {
   /* v8 ignore next -- @preserve callers pass strings; String fallback keeps external data defensive. */
   const normalized = String(text || "").trim().toLowerCase()
   return (
-    CURRENT_MESSAGE_TURN_START_STATUS.has(normalized) ||
+    PAWN_HINT_KEYS.has(normalized) ||
     /^\d+ pawn tr(?:y|ies)$/i.test(normalized) ||
     /^pawn tr(?:y|ies) from\b/i.test(normalized)
   )
@@ -2620,7 +2577,21 @@ export default function GamePage() {
   }, [fromSquare, toSquare])
 
   const highlightedSquares = [fromSquare, toSquare, movingPhantomFrom, dragHoverSquare, draggingMoveFrom, moveDragHoverSquare].filter(Boolean)
-  const groupedRefereeLog = useMemo(() => buildVisibleRefereeLog(gameState), [gameState])
+  const groupedRefereeLog = useMemo(() => {
+    const turns = buildVisibleRefereeLog(gameState)
+    const reply = gameState?.__canIReply
+    if (reply) {
+      const turn = Math.ceil(gameState.move_number / 2)
+      if (turns.at(-1)?.turn !== turn) {
+        turns.push({ turn, white: [], black: [] })
+      }
+      const entries = turns.at(-1)[gameState.turn]
+      if (!entries.some((entry) => entry.messages.includes(reply))) {
+        entries.push({ text: reply, messages: [reply] })
+      }
+    }
+    return turns
+  }, [gameState])
   const opponentOpeningPhantoms = useMemo(() => opponentStartingPhantoms(gameState?.your_color), [gameState?.your_color])
   const openingSetupActive = useMemo(
     () => Object.keys(opponentOpeningPhantoms).length > 0 && placementsEqual(placements, opponentOpeningPhantoms),
@@ -3682,17 +3653,22 @@ export default function GamePage() {
 
     try {
       const answer = await askAny(gameRef, playerId)
-      if (isDutch) {
+      if (isDutch && typeof answer?.has_any === "boolean") {
         // Honor the confirmed answer even if the following board read fails.
         setGameState((current) => {
           if (current?.__gameRef !== gameRef || current.turn !== gameState.turn || current.move_number !== gameState.move_number) {
             return current
           }
-          const allowedMoves = answer?.has_any === false
+          const allowedMoves = !answer.has_any
             ? normalizeAllowedMoves(current.allowed_moves).filter((uci) =>
               uci[0] === uci[2] || pieceAtSquare(current.your_fen, uci.slice(0, 2)).toLowerCase() !== "p")
             : current.allowed_moves
-          return { ...current, allowed_moves: allowedMoves, possible_actions: current.possible_actions.filter((action) => action !== "ask_any") }
+          return {
+            ...current,
+            __canIReply: answer.has_any ? "Can-I? Yes" : "Can-I? No",
+            allowed_moves: allowedMoves,
+            possible_actions: current.possible_actions.filter((action) => action !== "ask_any"),
+          }
         })
       }
       await pollState({ silent: true, preserveViewport: true, force: true })
