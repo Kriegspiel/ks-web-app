@@ -22,6 +22,7 @@ describe("GamePage helper functions", () => {
       const texts = h.getLogEntryTexts({ prompt, message: `${prompt} — ${answer}`, messages: [answer] })
       expect(texts).toEqual([`Can-I? ${answer}`])
       expect(h.normalizeCurrentMessagePart(texts[0]).text).toBe(`Can-I? ${answer}`)
+      expect(h.summarizeCurrentMessageSideEntries(["Illegal move", `${prompt} — ${answer}`])).toEqual([`Can-I? ${answer}`])
     }
   })
 
