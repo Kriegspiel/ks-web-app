@@ -10,6 +10,7 @@ import JoinPage from "./pages/JoinPage"
 import LoginPage from "./pages/LoginPage"
 import RegisterPage from "./pages/RegisterPage"
 import GamePage from "./pages/GamePage"
+import WatchPage from "./pages/WatchPage"
 import ReviewPage from "./pages/Review"
 import TutorPage from "./pages/Tutor"
 import ProfilePage from "./pages/Profile"
@@ -214,6 +215,7 @@ export function AppRoutes() {
               </RequireAuth>
             )}
           />
+          <Route path="/game/:gameCode/watch" element={<WatchPage />} />
           <Route path="/join/:gameCode" element={<JoinPage />} />
           <Route
             path="/game/:gameCode"

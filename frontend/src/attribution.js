@@ -33,7 +33,7 @@ function locationPath(location) {
   const pathname = location?.pathname || "/"
   /* v8 ignore next -- @preserve buildCampaignVisitPayload only calls this after a UTM-bearing search string exists. */
   const search = location?.search || ""
-  const hash = location?.hash || ""
+  const hash = pathname.endsWith("/watch") ? "" : location?.hash || ""
   return `${pathname}${search}${hash}`
 }
 

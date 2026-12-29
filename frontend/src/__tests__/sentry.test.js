@@ -104,3 +104,12 @@ describe("Sentry browser setup", () => {
     expect(parseSampleRate("2")).toBe(1)
   })
 })
+
+it("strips spectator links from errors and navigation breadcrumbs", async () => {
+  const { beforeSend } = await import("../sentry")
+  const event = { request: { url: "/game/ABC234/watch#secret" }, breadcrumbs: [
+    { data: { from: "/game/ABC234/watch#secret", to: "/lobby#stats" } }, {},
+  ] }
+  expect(JSON.stringify(beforeSend(event))).not.toContain("secret")
+  expect(event.breadcrumbs[0].data.to).toBe("/lobby#stats")
+})

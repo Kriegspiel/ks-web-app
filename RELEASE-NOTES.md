@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.6.23 — Watch live games
+
+Open **Spectators** in an active game to compare your setting with your opponent’s, copy the spectator link, approve viewers and see who is watching. Both players start with spectators off. Find public games under **Lobby stats**. While watching, choose White, Black or Referee and flip the board independently.
+
 ## 1.6.22
 
 In Dutch games, both players see **Can-I? Yes** or **Can-I? No** in Current Message. The reply stays with the turn where the question was asked, even after an illegal attempt or a completed move.
