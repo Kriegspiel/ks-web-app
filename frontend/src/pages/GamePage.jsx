@@ -3838,9 +3838,6 @@ export default function GamePage() {
             </section>
           ) : null}
 
-          {gameState.state === "active" && !isCompleted && (
-            <SpectatorControls key={gameRef} gameCode={gameRef} color={gameState.your_color} />
-          )}
           <div className="game-layout">
             <section className="game-card game-card--board" aria-label="Board" ref={boardCardRef}>
               {canSeedOpponentPhantoms ? (
@@ -4181,6 +4178,9 @@ export default function GamePage() {
               </div>
             </div>
           ) : null}
+          {gameState.state === "active" && !isCompleted && (
+            <SpectatorControls key={gameRef} gameCode={gameRef} color={gameState.your_color} />
+          )}
           <VersionStamp />
         </>
       ) : null}

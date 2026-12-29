@@ -18,12 +18,17 @@
 }
 .spectator-controls summary strong, .watch-heading strong { color: var(--success); }
 .spectator-controls summary span { color: var(--danger); }
+.spectator-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: .85rem;
+  margin: 1.25rem 0;
+}
 .spectator-sliders {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  max-width: 38rem;
   gap: .75rem;
-  margin: 1.25rem 0;
 }
 .spectator-slider {
   padding: .85rem .65rem;
@@ -81,7 +86,11 @@
 .spectator-row { border-top: 1px solid var(--border); }
 .spectator-row > div { flex: 1 1 12rem; }
 .spectator-copy input { flex: 1 1 15rem; min-width: 0; }
-.spectator-viewers { margin-top: .8rem; }
+.spectator-viewers {
+  margin: 0;
+  padding: .85rem .65rem;
+}
+.spectator-viewers strong { color: var(--text); }
 .watch-heading { overflow-wrap: anywhere; }
 .watch-heading h1 { margin: 0; font-size: clamp(1.45rem, 2.6vw, 2rem); }
 .watch-heading p { margin: .35rem 0; color: var(--muted); }
