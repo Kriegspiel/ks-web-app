@@ -130,6 +130,14 @@ afterEach(() => {
 })
 
 describe("GamePage", () => {
+  it("places spectator controls after the game actions and before the version stamp", async () => {
+    const { container } = render(<GamePage />)
+    const actions = await screen.findByRole("heading", { name: "Actions" })
+    const controls = container.querySelector("details.spectator-controls")
+    expect(actions.compareDocumentPosition(controls)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(container.querySelector(".page-version").previousElementSibling).toBe(controls)
+  })
+
   it("renders the committed board while a pending action is being recovered", async () => {
     let finishRecovery
     const pending = new Promise((resolve) => { finishRecovery = resolve })

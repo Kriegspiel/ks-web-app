@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.2 — Spectator controls below the game
+
+Open **Spectators** below **Actions** in an active game. **Watching now** sits to the right of the stacked sliders when there’s room and below them on narrow screens.
+
 ## 1.7.1 — Follow the referee log live
 
 Spectators can select a numbered attempt to see the board and move arrows at that point. The log keeps receiving moves while the board stays on the selected attempt. Choose the newest entry or **Back to live** to follow play again. The two spectator settings are stacked, with your slider above your opponent’s read-only choice.

@@ -137,9 +137,14 @@ export function SpectatorControls({ gameCode, color }) {
       </summary>
       {data && <>
         <p>Every spectator can see both sides live. The more restrictive setting applies.</p>
-        <div className="spectator-sliders">
-          <Slider label="You" color={color} mode={data[color]} disabled={saving} update={update} />
-          <Slider label="Opponent" color={other} mode={data[other]} disabled />
+        <div className="spectator-layout">
+          <div className="spectator-sliders">
+            <Slider label="You" color={color} mode={data[color]} disabled={saving} update={update} />
+            <Slider label="Opponent" color={other} mode={data[other]} disabled />
+          </div>
+          <div className="spectator-viewers">
+            <strong>Watching now</strong> · {data.registered.join(", ") || "No registered viewers"} · Guests {data.guests}
+          </div>
         </div>
         {data.link && <CopyLink token={data.link} gameCode={gameCode} />}
         {data.requests.map(item => (
@@ -155,9 +160,6 @@ export function SpectatorControls({ gameCode, color }) {
             </button>
           </div>
         ))}
-        <div className="spectator-viewers">
-          <strong>Watching now</strong> · {data.registered.join(", ") || "No registered viewers"} · Guests {data.guests}
-        </div>
       </>}
       {error && <p>Check your connection. We’ll retry automatically.</p>}
     </details>
