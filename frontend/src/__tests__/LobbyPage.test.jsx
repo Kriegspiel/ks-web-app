@@ -15,6 +15,10 @@ const mockApi = vi.hoisted(() => ({ createGame: vi.fn(), deleteWaitingGame: vi.f
 vi.mock("react-router", async () => ({ ...(await vi.importActual("react-router")), useNavigate: () => mockNavigate }))
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => mockAuth }))
 vi.mock("../services/api", () => mockApi)
+const resolveCode = vi.hoisted(() => vi.fn())
+vi.mock("../services/tournaments", () => ({
+  tournamentRequest: resolveCode, useTournamentFeed: () => ({ data: { events: [] }, failed: false }),
+}))
 
 const mockClipboardWriteText = vi.fn()
 const LAST_RULE_VARIANT_STORAGE_KEY = "kriegspiel.lastRuleVariant"
@@ -28,6 +32,7 @@ beforeEach(() => {
   mockClipboardWriteText.mockReset()
   mockClipboardWriteText.mockResolvedValue(undefined)
   mockNavigate.mockReset()
+  resolveCode.mockResolvedValue({ kind: "game", path:"/join/ABCDEF" })
   mockAuth.user = { username: "fil" }
   mockAuth.actionError = ""
   Object.values(mockApi).forEach((fn) => fn.mockReset())
@@ -314,9 +319,13 @@ describe("LobbyPage", () => {
     expect(headings.map((heading) => heading.textContent)).toEqual([
       "Create game",
       "Open games",
+      "Create tournament",
+      "Live tournaments",
+      "Upcoming tournaments",
       "Join by code",
       "Lobby stats",
       "Public games",
+      "Live tournaments",
     ])
     expect(headings.at(-1).closest(".lobby-card--stats")).toBe(headings.at(-2).closest(".lobby-card--stats"))
     expect(screen.getByRole("region", { name: "Open games" })).toHaveClass("lobby-card--open-games")
@@ -1117,8 +1126,8 @@ describe("LobbyPage", () => {
 
     renderPage()
 
-    fireEvent.change(await screen.findByLabelText("Game code"), { target: { value: "own123" } })
-    fireEvent.click(screen.getByRole("button", { name: "Join game" }))
+    fireEvent.change(await screen.findByLabelText("Game or tournament code"), { target: { value: "own123" } })
+    fireEvent.click(screen.getByRole("button", { name: "Join by code" }))
 
     await waitFor(() => {
       expect(mockApi.joinGame).toHaveBeenCalledWith("OWN123")
@@ -1131,9 +1140,9 @@ describe("LobbyPage", () => {
 
     renderPage()
 
-    const codeInput = await screen.findByLabelText("Game code")
+    const codeInput = await screen.findByLabelText("Game or tournament code")
     fireEvent.change(codeInput, { target: { value: "play01" } })
-    fireEvent.click(screen.getByRole("button", { name: "Join game" }))
+    fireEvent.click(screen.getByRole("button", { name: "Join by code" }))
 
     await waitFor(() => {
       expect(mockApi.joinGame).toHaveBeenCalledWith("PLAY01")
@@ -1180,12 +1189,12 @@ describe("LobbyPage", () => {
   it("validates_blank_join_codes_and_surfaces_join_errors", async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole("button", { name: "Join game" }))
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a game code to join.")
+    fireEvent.click(await screen.findByRole("button", { name: "Join by code" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a game or tournament code.")
 
     mockApi.joinGame.mockRejectedValueOnce({ message: "Join failed" })
-    fireEvent.change(screen.getByLabelText("Game code"), { target: { value: "fail01" } })
-    fireEvent.click(screen.getByRole("button", { name: "Join game" }))
+    fireEvent.change(screen.getByLabelText("Game or tournament code"), { target: { value: "fail01" } })
+    fireEvent.click(screen.getByRole("button", { name: "Join by code" }))
 
     await waitFor(() => {
       expect(mockApi.joinGame).toHaveBeenCalledWith("FAIL01")
@@ -1202,8 +1211,8 @@ describe("LobbyPage", () => {
 
     renderPage()
 
-    fireEvent.change(await screen.findByLabelText("Game code"), { target: { value: "u2my7x" } })
-    fireEvent.click(screen.getByRole("button", { name: "Join game" }))
+    fireEvent.change(await screen.findByLabelText("Game or tournament code"), { target: { value: "u2my7x" } })
+    fireEvent.click(screen.getByRole("button", { name: "Join by code" }))
 
     await waitFor(() => {
       expect(mockApi.joinGame).toHaveBeenCalledWith("U2MY7X")
@@ -1220,8 +1229,8 @@ describe("LobbyPage", () => {
 
     renderPage()
 
-    fireEvent.change(await screen.findByLabelText("Game code"), { target: { value: "fail01" } })
-    fireEvent.click(screen.getByRole("button", { name: "Join game" }))
+    fireEvent.change(await screen.findByLabelText("Game or tournament code"), { target: { value: "fail01" } })
+    fireEvent.click(screen.getByRole("button", { name: "Join by code" }))
 
     await waitFor(() => {
       expect(mockApi.joinGame).toHaveBeenCalledWith("FAIL01")
@@ -1527,4 +1536,14 @@ describe("LobbyPage", () => {
     await screen.findByRole("heading", { name: "Lobby stats" })
     expect(screen.queryByText("Active games now")).not.toBeInTheDocument()
   })
+})
+
+it("routes tournament codes through the shared field and switches tabs",async () => {
+  resolveCode.mockResolvedValueOnce({kind:"tournament",code:"ABCDEF", path:"/tournaments/ABCDEF"})
+  renderPage()
+  fireEvent.click(screen.getByText("Tournaments"))
+  fireEvent.click(screen.getByText("Games"))
+  fireEvent.change(screen.getByLabelText("Game or tournament code"), {target:{value:"abcdef"}})
+  fireEvent.click(screen.getByRole("button", {name:"Join by code"}))
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tournaments/ABCDEF"))
 })

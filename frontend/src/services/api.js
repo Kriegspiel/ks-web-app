@@ -104,8 +104,24 @@ export async function getBots(options = {}) {
     throw normalizeError(error, 'Unable to load bots right now.')
   }
 }
-export async function createGame(payload) { try { const response = await api.post('/api/game/create', payload); return response.data } catch (error) { throw normalizeError(error, 'Unable to create game right now.') } }
-export async function joinGame(gameCode) { try { const response = await api.post(`/api/game/join/${encodeURIComponent(gameCode)}`); return response.data } catch (error) { throw normalizeError(error, 'Unable to join that game right now.') } }
+// BOT_BUSY means no seat was committed. Never resubmit an ambiguous mutation.
+async function waitForSlot(send) {
+  const from = window.location.href
+  let retryId
+  for (;;) {
+    try {
+      return await send(retryId)
+    } catch (error) {
+      if (error?.response?.data?.error?.code !== "BOT_BUSY") throw error
+      retryId = error.response.data.error.details?.game_id
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      if (window.location.href !== from) throw error
+    }
+  }
+}
+
+export async function createGame(payload) { try { const response = await waitForSlot(() => api.post('/api/game/create', payload)); return response.data } catch (error) { throw normalizeError(error, 'Unable to create game right now.') } }
+export async function joinGame(gameCode) { try { const response = await waitForSlot((retryId = gameCode) => api.post(`/api/game/join/${encodeURIComponent(retryId)}`)); return response.data } catch (error) { throw normalizeError(error, 'Unable to join that game right now.') } }
 export async function getOpenGames() { try { const response = await api.get('/api/game/open'); return response.data } catch (error) { throw normalizeError(error, 'Unable to load open games right now.') } }
 export async function getLobbyStats() { try { const response = await api.get('/api/game/stats'); return response.data } catch (error) { throw normalizeError(error, 'Unable to load lobby stats right now.') } }
 export async function getMyActiveGames() { try { const response = await api.get('/api/game/mine/active'); return response.data } catch (error) { throw normalizeError(error, 'Unable to load your games right now.') } }

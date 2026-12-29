@@ -17,16 +17,17 @@ describe("gameClock", () => {
     expect(formatClock(projected.black_remaining)).toBe("9:58")
   })
 
-  it("keeps_opening_clock_paused_until_white_completes_the_first_move", () => {
+  it("charges_white_and_the_opening_deadline_together", () => {
     const projected = projectClock(
-      { white_remaining: 601, black_remaining: 598, active_color: "white" },
+      { white_remaining: 300, opening_remaining: 60, black_remaining: 598, active_color: "white" },
       { gameState: "active", moveNumber: 1, syncedAtMs: 10_000, nowMs: 20_000 },
     )
 
     expect(projected).toEqual({
-      white_remaining: 601,
+      white_remaining: 290,
+      opening_remaining: 50,
       black_remaining: 598,
-      active_color: null,
+      active_color: "white",
     })
   })
 
@@ -67,7 +68,7 @@ describe("gameClock", () => {
     })
   })
 
-  it("reconciles_opening_clock_as_paused_even_if_the_snapshot_says_white_is_active", () => {
+  it("uses_the_authoritative_opening_clock", () => {
     const reconciled = reconcileClockSnapshot(
       null,
       {
@@ -82,7 +83,7 @@ describe("gameClock", () => {
     expect(reconciled).toEqual({
       white_remaining: 601,
       black_remaining: 598,
-      active_color: null,
+      active_color: "white",
     })
   })
 

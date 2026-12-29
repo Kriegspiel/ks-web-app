@@ -161,7 +161,7 @@ describe("spectator access", () => {
     next({ status: "unchanged" })
     next({ status: "refresh" })
     next({ ...position, turn: "black", cursor: "1", move_number: 2,
-      clock: { ...position.clock, active_color: "black" },
+      clock: { ...position.clock, active_color: "black", opening_remaining: 54 },
       moves: [{ ply: 1, color: "white", uci: "e2e4", move_done: true,
         answer: { main: "REGULAR_MOVE", next_turn_pawn_tries: 0 } }] })
     let revoke
@@ -174,6 +174,7 @@ describe("spectator access", () => {
     expect(JSON.parse(fetchMock.mock.calls[3][1].body).cursor).toBeNull()
     expect(screen.getByText("No pawn captures")).toBeInTheDocument()
     expect(screen.getByText(/Black to move/)).toBeInTheDocument()
+    expect(screen.getByText(/First move · 54s/)).toBeInTheDocument()
     expect(document.querySelectorAll(".square img")).toHaveLength(2)
     expect(screen.getByLabelText("Square e1")).toBeDisabled()
     fireEvent.click(screen.getByRole("tab", { name: "White" }))

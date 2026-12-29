@@ -1,3 +1,4 @@
+import { TournamentStats } from "./TournamentLists"
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import EloChart from "../components/EloChart"
@@ -1045,6 +1046,7 @@ export default function ProfilePage() {
 
         <section className="profile-card" data-profile-section="stats" aria-label="User stats">
           <h2>Stats</h2>
+          <TournamentStats key={profile.username} username={profile.username} />
           <div className="elo-chart__track-toggle" role="tablist" aria-label="Elo track">
             {ELO_TRACKS.map((track) => (
               <button
