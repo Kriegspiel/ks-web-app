@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.1 — Follow the referee log live
+
+Spectators can select a numbered attempt to see the board and move arrows at that point. The log keeps receiving moves while the board stays on the selected attempt. Choose the newest entry or **Back to live** to follow play again. The two spectator settings are stacked, with your slider above your opponent’s read-only choice.
+
 ## 1.7.0 — Watch live games
 
 Open **Spectators** in an active game to compare your setting with your opponent’s, copy the spectator link, approve viewers and see who is watching. Both players start with spectators off. Find public games under **Lobby stats**. While watching, choose White, Black or Referee and flip the board independently.

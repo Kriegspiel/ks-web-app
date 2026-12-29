@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router"
 import BoardViewControls from "../components/BoardViewControls"
+import ReviewMoveRows from "../components/ReviewMoveRows"
+import {
+  buildMoveRows, fenForPerspective, fenForPly, moveAnnouncements, moveTurnStartAnnouncement,
+  previousFullFenForPlyGroup, reviewOverlays,
+} from "../utils/reviewLog"
 import ChessBoard from "../components/ChessBoard"
 import { useAuth } from "../hooks/useAuth"
 import { spectatorRequest } from "../services/spectators"
@@ -9,9 +14,7 @@ import { formatClock, projectClock } from "./gameClock"
 import "./Review.css"
 import "../components/Spectators.css"
 
-function LiveBoard({ game }) {
-  const [perspective, setPerspective] = useState("referee")
-  const [orientation, setOrientation] = useState("white")
+function LiveClocks({ game }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 250)
@@ -19,36 +22,146 @@ function LiveBoard({ game }) {
   }, [])
   const clock = projectClock(game.clock, { syncedAtMs: game.synced, nowMs: now, moveNumber: game.move_number })
   return (
+    <div className="game-clocks" aria-label="Live game clocks">
+      {["white", "black"].map(side => (
+        <div key={side} className={`game-clock ${clock.active_color === side ? "game-clock--active" : ""}`}>
+          <span className="game-clock__label">{sides[side]}</span>
+          <strong className="game-clock__time">{formatClock(clock[side + "_remaining"])}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const sides = { white: "White", black: "Black" }
+
+function WatchTurn({ group, selected, select }) {
+  const color = sides[group.color]
+  const active = selected >= group.firstPly && selected <= group.lastPly
+  let attempt = 0
+  return (
+    <div className={`review-page__ply-card watch-turn${active ? " is-active" : ""}`}>
+      <button type="button" className="review-page__ply-color" aria-label={`Move ${group.turnNumber}, ${color}`}
+        onClick={() => select(group.lastPly)}>{color}</button>
+      {group.turnStartAnnouncements.map(text => <span key={text} className="watch-hint">{text}</span>)}
+      <ol className="review-page__announcement-list">
+        {group.moves.map(move => {
+          const question = move.question_type === "ASK_ANY"
+          const number = question ? "?" : ++attempt
+          const message = moveAnnouncements(move, group.ruleVariant).join(" · ")
+          const label = question ? "Pawn question" : `Attempt ${number}`
+          return (
+            <li key={move.ply}>
+              <button type="button" className="review-page__announcement-item"
+                aria-current={selected === move.ply ? "step" : undefined}
+                aria-label={`Move ${group.turnNumber}, ${color}, ${label}, ${message}`}
+                onClick={() => select(move.ply)}>
+                <span className="review-page__announcement-badge">{number}</span>
+                <span>{message}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function LiveBoard({ game }) {
+  const [perspective, setPerspective] = useState("referee")
+  const [orientation, setOrientation] = useState("white")
+  // A null selection follows new attempts. A number pins an exact position, including the start.
+  const [pinned, setPinned] = useState(null)
+  const log = useRef(null)
+  const board = useRef(null)
+  const { moves } = game
+  const rows = useMemo(() => buildMoveRows(moves, game.rule_variant), [moves, game.rule_variant])
+  const latest = moves.length
+  const ply = pinned ?? latest
+  const live = pinned === null
+  const selected = rows.flatMap(row => [row.white, row.black])
+    .find(group => group && group.firstPly <= ply && group.lastPly >= ply)
+  const attempts = selected && selected.moves.filter(move => move.ply <= ply && move.question_type !== "ASK_ANY")
+  const overlay = reviewOverlays(selected && { ...selected, moves: attempts },
+    previousFullFenForPlyGroup(moves, selected), perspective)
+  const boardFen = live ? fenForPerspective(game.boards, perspective) : fenForPly(moves, ply, perspective)
+  const nextCall = moveTurnStartAnnouncement(moves.at(-1))
+  const position = selected
+    ? [
+        `Move ${selected.turnNumber}`,
+        sides[selected.color],
+        moves[ply - 1].question_type === "ASK_ANY" ? "Pawn question" : `Attempt ${attempts.length}`,
+      ].join(" · ")
+    : "Starting position"
+
+  const select = useCallback(target => {
+    const next = Math.max(0, target)
+    setPinned(next >= latest ? null : next)
+  }, [latest])
+
+  function selectEntry(target) {
+    select(target)
+    if (board.current.getBoundingClientRect().top < 0) board.current.scrollIntoView({ block: "start" })
+  }
+
+  useEffect(() => {
+    const list = log.current
+    if (!list) return
+    if (live || !ply) {
+      list.scrollTop = live ? list.scrollHeight : 0
+      return
+    }
+    const current = list.querySelector('[aria-current="step"]')
+    const bounds = list.getBoundingClientRect()
+    list.scrollTop += current.getBoundingClientRect().top - bounds.top - (list.clientHeight - current.offsetHeight) / 2
+  }, [live, ply])
+
+  useEffect(() => {
+    function move(event) {
+      if (event.key === "ArrowLeft") select(ply - 1)
+      if (event.key === "ArrowRight") select(ply + 1)
+    }
+    window.addEventListener("keydown", move)
+    return () => window.removeEventListener("keydown", move)
+  }, [ply, select])
+
+  return (
     <>
       <div className="watch-heading">
         <h1>{game.white} vs {game.black}</h1>
-        <p><strong>Live</strong> · {formatRuleVariant(game.rule_variant)} · {game.turn === "white" ? "White" : "Black"} to move</p>
+        <p><strong>{live ? "Live" : "Review"}</strong> · {formatRuleVariant(game.rule_variant)} · {sides[game.turn]} to move{!live && " in the live game"}</p>
       </div>
       <div className="review-page__layout">
-        <section className="review-page__board-column" aria-label="Spectator board">
+        <section className="review-page__board-column" aria-label="Spectator board" ref={board}>
           <BoardViewControls label="Live" perspective={perspective} setPerspective={setPerspective}
             boardOrientation={orientation} setBoardOrientation={setOrientation} />
-          <ChessBoard boardFen={game.boards[perspective === "referee" ? "full" : perspective]} orientation={orientation} disabled />
-          <div className="game-clocks" aria-label="Game clocks">
-            {["white","black"].map(side => (
-              <div key={side} className={`game-clock ${clock.active_color === side ? "game-clock--active" : ""}`}>
-                <span className="game-clock__label">{side === "white" ? "White" : "Black"}</span>
-                <strong className="game-clock__time">{formatClock(clock[side + "_remaining"])}</strong>
-              </div>
-            ))}
+          <ChessBoard boardFen={boardFen} orientation={orientation} disabled
+            captureSquares={overlay.captureSquares} overlayArrows={overlay.arrows} overlayBadges={overlay.badges} />
+          <div className="watch-navigation" role="group" aria-label="Replay controls">
+            <span role="status">{live ? position : `Reviewing · ${position}`}</span>
+            <button type="button" aria-label="Starting position" disabled={!ply} onClick={() => select(0)}>≪</button>
+            <button type="button" aria-label="Previous entry" disabled={!ply} onClick={() => select(ply - 1)}>‹</button>
+            <button type="button" aria-label="Next entry" disabled={live} onClick={() => select(ply + 1)}>›</button>
+            <button type="button" className="watch-follow" disabled={live} onClick={() => select(latest)}>
+              {live ? "Live" : "Back to live"}
+            </button>
           </div>
+          <LiveClocks game={game} />
         </section>
-        <section className="watch-log" aria-label="Public referee log">
-          <h2>Referee log</h2>
-          {game.calls.length ? <ol aria-live="polite">
-            {game.calls.slice().reverse().map((call, index) => (
-              <li key={game.calls.length - index}>
-                <strong>{call.color === "white" ? "White" : "Black"}</strong>
-                <span>{call.messages.join(" · ")}</span>
-              </li>
-            ))}
-          </ol> : <p>Waiting for the first call.</p>}
-        </section>
+        <aside className="review-page__log-column" aria-label="Public referee log">
+          <div className="review-page__log-header">
+            <h2>Referee log</h2>
+            <span className="review-page__log-summary">
+              {live ? "Following live" : `${latest - ply} behind live`}
+            </span>
+          </div>
+          {latest ? (
+            <ReviewMoveRows gameCreatedAt={game.created_at} moveRows={rows} moveRowsRef={log}
+              renderPly={group => <WatchTurn key={group.id} group={group} selected={ply} select={selectEntry} />}>
+              {nextCall && <li className="watch-hint"><strong>{sides[game.turn]}</strong> · <span>{nextCall}</span></li>}
+            </ReviewMoveRows>
+          ) : <p className="review-page__log-empty">Waiting for the first call.</p>}
+        </aside>
       </div>
     </>
   )

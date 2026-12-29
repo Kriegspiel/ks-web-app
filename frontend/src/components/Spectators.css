@@ -20,13 +20,29 @@
 .spectator-controls summary span { color: var(--danger); }
 .spectator-sliders {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem 3rem;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 38rem;
+  gap: .75rem;
   margin: 1.25rem 0;
+}
+.spectator-slider {
+  padding: .85rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+.spectator-slider[data-owner="you"] {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding-inline-start: calc(.65rem - 2px);
+}
+.spectator-slider .slider-side {
+  color: var(--muted);
+  font-weight: 500;
 }
 .spectator-slider label {
   display: flex;
   flex-wrap: wrap;
+  column-gap: .5rem;
   justify-content: space-between;
   color: var(--muted);
   font-size: .95rem;
@@ -36,6 +52,7 @@
   color: var(--text);
 }
 .spectator-slider input[type="range"] {
+  box-sizing: border-box;
   width: calc(75% + 16px);
   height: 40px;
   min-height: 40px;
@@ -46,7 +63,7 @@
   accent-color: var(--success);
   cursor: pointer;
 }
-.spectator-slider input:disabled { cursor: default; }
+.spectator-slider input[type="range"]:disabled { cursor: default; }
 .spectator-slider > div {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -66,22 +83,88 @@
 .spectator-copy input { flex: 1 1 15rem; min-width: 0; }
 .spectator-viewers { margin-top: .8rem; }
 .watch-heading { overflow-wrap: anywhere; }
-.watch-heading h1, .watch-log h2 { margin: 0; }
+.watch-heading h1 { margin: 0; font-size: clamp(1.45rem, 2.6vw, 2rem); }
 .watch-heading p { margin: .35rem 0; color: var(--muted); }
 .watch-page .game-clocks { margin-top: .85rem; }
-.watch-log {
-  background: var(--referee-log-bg);
-  padding: 1rem;
-  align-self: start;
-  margin-top: 1rem;
+
+.watch-page .review-page__board-column { scroll-margin-block-start: 3.5rem; }
+.watch-page .review-page__log-column {
+  contain: size;
+}
+.watch-page .review-page__move-rows {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.watch-page .watch-turn {
   min-width: 0;
+  padding: .5rem;
+  gap: .25rem;
 }
-.watch-log ol { list-style: none; padding: 0; max-height: 64vh; overflow-y: auto; margin-bottom: 0; }
-.watch-log li {
+.watch-turn button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: .45rem;
+  text-align: left;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.watch-turn button.review-page__ply-color {
+  min-height: 32px;
+  padding-block: .2rem;
+}
+.watch-turn button:hover:not(:disabled), .watch-turn button:focus-visible {
+  background: var(--accent-soft);
+}
+.watch-turn button[aria-current="step"] {
+  background: var(--surface-strong);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.watch-turn button[aria-current="step"] .review-page__announcement-badge {
+  background: var(--accent);
+  color: var(--surface);
+}
+.watch-hint {
+  font-size: .9rem;
+  color: var(--muted);
+  padding: .2rem .45rem;
+}
+.watch-navigation {
+  width: min(100%, 38rem);
   display: grid;
-  grid-template-columns: 4rem 1fr;
-  padding: .85rem 0;
-  border-top: 1px solid var(--border);
-  font-size: .94rem;
+  gap: .4rem;
+  margin: .6rem auto 0;
+  grid-template-columns: repeat(3, minmax(44px, 1fr)) minmax(6rem, 2fr);
 }
-.watch-log li:first-child { font-weight: 650; }
+.watch-navigation [role="status"] {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: .92rem;
+  font-weight: 650;
+}
+.watch-navigation button {
+  min-height: 44px;
+  padding: .3rem;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.watch-navigation .watch-follow {
+  font-size: .95rem;
+  font-weight: 700;
+  background: var(--success);
+  color: var(--surface);
+}
+.watch-navigation .watch-follow:disabled {
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  opacity: 1;
+}
+@media (max-width: 768px) {
+  .watch-page .review-page__log-column { contain: none; }
+  .watch-page .review-page__move-rows { max-height: 55svh; height: auto; }
+}

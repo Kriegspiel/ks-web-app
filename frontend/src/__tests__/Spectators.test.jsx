@@ -15,7 +15,7 @@ const tick = async (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsy
 const item = { game_code: "ABC234", rule_variant: "wild16", white: "Anna", black: "Bo" }
 const settings = { white: "off", black: "public", effective: "off", link: null, guests: 0, registered: [], requests: [] }
 const position = {
-  ...item, status: "live", turn: "white", move_number: 1, cursor: "0", calls: [],
+  ...item, status: "live", turn: "white", move_number: 1, cursor: "0", moves: [],
   boards: { white: "8/8/8/8/8/8/8/4K3", black: "4k3/8/8/8/8/8/8/8", full: "4k3/8/8/8/8/8/8/4K3" },
   clock: { white_remaining: 1500, black_remaining: 1500, active_color: null },
 }
@@ -67,6 +67,10 @@ describe("spectator access", () => {
     render(<SpectatorControls gameCode="ABC234" color="white" />)
     await tick()
     fireEvent.click(screen.getByText(/Spectators/))
+    const sliders = screen.getAllByRole("slider")
+    expect(sliders.map(input => input.getAttribute("aria-label"))).toEqual(["You", "Opponent"])
+    expect(sliders[0].closest("label")).toHaveTextContent("You · White")
+    expect(sliders[1].closest("label")).toHaveTextContent("Opponent · Black · Read only")
     expect(screen.getByLabelText("Opponent")).toBeDisabled()
     expect(screen.getByLabelText("Opponent")).toHaveValue("3")
     fireEvent.change(screen.getByLabelText("You"), { target: { value: "1" } })
@@ -143,6 +147,8 @@ describe("spectator access", () => {
     await tick()
     expect(screen.getByText(/White to move/)).toBeInTheDocument()
     expect(screen.getByText("Waiting for the first call.")).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: "ArrowLeft" })
+    expect(screen.getByText("Following live")).toBeInTheDocument()
     await tick(500)
     expect(screen.getAllByText("25:00")).toHaveLength(2)
   })
@@ -153,7 +159,8 @@ describe("spectator access", () => {
     next({ status: "refresh" })
     next({ ...position, turn: "black", cursor: "1", move_number: 2,
       clock: { ...position.clock, active_color: "black" },
-      calls: [{ color: "white", messages: ["Move complete"] }, { color: "black", messages: ["No pawn captures"] }] })
+      moves: [{ ply: 1, color: "white", uci: "e2e4", move_done: true,
+        answer: { main: "REGULAR_MOVE", next_turn_pawn_tries: 0 } }] })
     let revoke
     fetchMock.mockImplementationOnce(() => new Promise(r => { revoke = r }))
     watch()
@@ -174,6 +181,88 @@ describe("spectator access", () => {
     await tick()
     expect(screen.queryByRole("grid")).toBeNull()
     expect(screen.getByText(/Spectating is off/)).toBeInTheDocument()
+  })
+
+  it("pins each attempt while play continues, and follows the newest entry or Back to live", async () => {
+    const boards = { white: "8/8/8/8/8/8/4K3/8", black: position.boards.black, full: "4k3/8/8/8/8/8/4K3/8" }
+    const blackMoved = { ...boards, full: "8/4k3/8/8/8/8/4K3/8" }
+    const question = { ply: 1, color: "white", question_type: "ASK_ANY", uci: null,
+      answer: { main: "NO_ANY" }, move_done: false, replay_fen: position.boards }
+    const rejected = { ply: 2, color: "white", uci: "e1e3",
+      answer: { main: "ILLEGAL_MOVE" }, move_done: false, replay_fen: position.boards }
+    const accepted = { ply: 3, color: "white", uci: "e1e2",
+      answer: { main: "REGULAR_MOVE", next_turn_pawn_tries: 1 }, move_done: true, replay_fen: boards }
+    const reply = { ply: 4, color: "black", uci: "e8e7",
+      answer: { main: "REGULAR_MOVE" }, move_done: true, replay_fen: blackMoved }
+    const moves = [question, rejected, accepted]
+    next({ ...position, rule_variant: "dutch", moves, boards, cursor: "3", turn: "black" })
+    let receive, again, disconnect
+    fetchMock.mockImplementationOnce(() => new Promise(r => { receive = r }))
+    fetchMock.mockImplementationOnce(() => new Promise(r => { again = r }))
+    fetchMock.mockImplementationOnce(() => new Promise(r => { disconnect = r }))
+    watch()
+    await tick(5)
+    const button = name => screen.getByRole("button", { name })
+    const occupied = square => screen.getByLabelText("Square " + square).querySelector("img")
+    const click = name => fireEvent.click(button(name))
+    expect(screen.getByText("Can-I? No")).toBeInTheDocument()
+    expect(screen.getByText("1 pawn try")).toBeInTheDocument()
+    expect(occupied("e2")).toBeTruthy()
+    expect(button(/White, Attempt 2/)).toHaveAttribute("aria-current", "step")
+    expect(screen.getByText("Move 1")).toBeInTheDocument()
+    const board = screen.getByLabelText("Spectator board")
+    board.scrollIntoView = vi.fn()
+    click(/White, Attempt 1/)
+    expect(board.scrollIntoView).not.toHaveBeenCalled()
+    expect(screen.getByText("Reviewing · Move 1 · White · Attempt 1")).toBeInTheDocument()
+    expect(occupied("e1")).toBeTruthy()
+    expect(document.querySelector(".board-overlay__badge-label")).toHaveTextContent("1")
+    expect(document.querySelector(".board-overlay__arrow--success")).toBeNull()
+    receive(send({ ...position, rule_variant: "dutch", moves: [...moves, reply], boards: blackMoved, cursor: "4" }))
+    await tick(5)
+    expect(screen.getByText("2 behind live")).toBeInTheDocument()
+    expect(occupied("e1")).toBeTruthy()
+    expect(screen.getByText("1 pawn try")).toBeInTheDocument()
+    click("Previous entry")
+    expect(screen.getByText("Reviewing · Move 1 · White · Pawn question")).toBeInTheDocument()
+    expect(document.querySelector(".board-overlay__arrow")).toBeNull()
+    click("Next entry")
+    vi.spyOn(board, "getBoundingClientRect").mockReturnValueOnce({ top: -180 })
+    click("Move 1, White")
+    expect(board.scrollIntoView).toHaveBeenCalledWith({ block: "start" })
+    expect(document.querySelectorAll(".board-overlay__arrow")).toHaveLength(2)
+    expect(occupied("e2")).toBeTruthy()
+    expect(occupied("e8")).toBeTruthy()
+    fireEvent.click(screen.getByRole("tab", { name: "Black" }))
+    expect(document.querySelector(".board-overlay__arrow")).toBeNull()
+    fireEvent.click(screen.getByRole("tab", { name: "Referee" }))
+    click(/Move 1, Black, Attempt 1/)
+    expect(button("Live")).toBeDisabled()
+    expect(occupied("e7")).toBeTruthy()
+    const whiteMoved = { ...blackMoved, full: "8/4k3/8/8/8/4K3/8/8" }
+    again(send({ ...position, moves: [...moves, reply, { ...accepted, ply: 5, uci: "e2e3", replay_fen: whiteMoved }],
+      boards: whiteMoved, cursor: "5", turn: "black" }))
+    await tick(5)
+    expect(occupied("e3")).toBeTruthy()
+    expect(button(/Move 2, White, Attempt 1/)).toHaveAttribute("aria-current", "step")
+    click("Starting position")
+    expect(document.querySelectorAll(".square img")).toHaveLength(32)
+    expect(button("Previous entry")).toBeDisabled()
+    fireEvent.keyDown(window, { key: "ArrowRight" })
+    expect(occupied("e1")).toBeTruthy()
+    fireEvent.keyDown(window, { key: "ArrowLeft" })
+    expect(button("Previous entry")).toBeDisabled()
+    click("Back to live")
+    expect(occupied("e3")).toBeTruthy()
+    click("Previous entry")
+    click("Next entry")
+    expect(button("Live")).toBeDisabled()
+    click(/White, Attempt 1, \[e1e3\]/)
+    disconnect(send({ status: "approval" }))
+    await tick()
+    expect(screen.queryByRole("grid")).toBeNull()
+    expect(screen.queryByText("Referee log")).toBeNull()
+    expect(screen.queryByText(/e1e3/)).toBeNull()
   })
 
   it("offers sign-in for anonymous visitors and keeps invite tokens out of attribution", async () => {

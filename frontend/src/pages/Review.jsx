@@ -1,3 +1,5 @@
+import ReviewMoveRows from "../components/ReviewMoveRows"
+import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router"
@@ -7,38 +9,12 @@ import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, ove
 import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { getGameReview } from "../services/api"
-import { formatNextTurnPawnAnnouncement, formatRuleVariant } from "../utils/rules"
+import { formatRuleVariant } from "../utils/rules"
 import { formatClock } from "./gameClock"
 import "./Review.css"
 
-const STARTING_FENS = {
-  referee: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-  white: "4K3/PPPPPPPP/8/8/8/8/8/8 w - - 0 1",
-  black: "8/8/8/8/8/8/pppppppp/4k3 b - - 0 1",
-}
-
 const REVIEW_MOBILE_BREAKPOINT_PX = 768
 
-const ANNOUNCEMENT_TEXT = {
-  ILLEGAL_MOVE: "Illegal move",
-  REGULAR_MOVE: "Move complete",
-  CAPTURE_DONE: "Capture",
-  HAS_ANY: "Has pawn captures",
-  NO_ANY: "No pawn captures",
-  DRAW_TOOMANYREVERSIBLEMOVES: "Draw by too many reversible moves",
-  DRAW_STALEMATE: "Draw by stalemate",
-  DRAW_INSUFFICIENT: "Draw by insufficient material",
-  CHECKMATE_WHITE_WINS: "Checkmate — White wins",
-  CHECKMATE_BLACK_WINS: "Checkmate — Black wins",
-  STALEMATE_WHITE_WINS: "Stalemate — White wins",
-  STALEMATE_BLACK_WINS: "Stalemate — Black wins",
-  CHECK_RANK: "Check on rank",
-  CHECK_FILE: "Check on file",
-  CHECK_LONG_DIAGONAL: "Check on long diagonal",
-  CHECK_SHORT_DIAGONAL: "Check on short diagonal",
-  CHECK_KNIGHT: "Check by knight",
-  CHECK_DOUBLE: "Double check",
-}
 const PAWN_CAPTURE_STATS_RULES = new Set(["cincinnati", "wild16", "rand"])
 const DROP_PIECES = ["P", "N", "B", "R", "Q"]
 const DROP_PIECE_LABELS = {
@@ -50,219 +26,6 @@ const DROP_PIECE_LABELS = {
 }
 const DEFAULT_CLOCK_BASE_SECONDS = 25 * 60
 const DEFAULT_CLOCK_INCREMENT_SECONDS = 10
-
-function formatAnnouncement(code, ruleVariant) {
-  if (ruleVariant === "dutch" && code === "CHECK_KNIGHT") return "Knight check"
-  if (typeof code !== "string" || code.trim().length === 0) {
-    return ""
-  }
-
-  return ANNOUNCEMENT_TEXT[code] ?? code
-}
-
-function isCaptureAnnouncement(code) {
-  const normalized = String(code ?? "").trim().toUpperCase()
-  return normalized === "CAPTURE_DONE" || normalized === "3"
-}
-
-function formatCaptureAnnouncement(answer) {
-  const main = formatAnnouncement(answer?.main)
-  const captureSquare = typeof answer?.capture_square === "string" ? answer.capture_square.trim().toUpperCase() : ""
-  if (main !== "Capture") {
-    return main
-  }
-
-  if (answer?.with_can_i && captureSquare) return `Capture with Can-I at ${captureSquare}`
-  if (answer?.en_passant_announced === true) {
-    return captureSquare ? `En passant capture at ${captureSquare}` : "En passant capture"
-  }
-
-  const capturedPiece = typeof answer?.captured_piece_announcement === "string" ? answer.captured_piece_announcement.trim().toUpperCase() : ""
-  const captureLabels = {
-    PAWN: "Pawn",
-    PIECE: "Piece",
-    KNIGHT: "Knight",
-    BISHOP: "Bishop",
-    ROOK: "Rook",
-    QUEEN: "Queen",
-  }
-  const captureLabel = captureLabels[capturedPiece] ? `${captureLabels[capturedPiece]} captured` : "Capture"
-
-  if (captureSquare) {
-    return `${captureLabel} at ${captureSquare}`
-  }
-
-  return captureLabel
-}
-
-function moveAnnouncements(move, ruleVariant) {
-  if (!move) {
-    return []
-  }
-
-  const questionType = String(move.question_type ?? "COMMON").toUpperCase()
-  const normalizedUci = typeof move.uci === "string" ? move.uci.trim().toLowerCase() : ""
-  if (String(move?.answer?.main ?? "").toUpperCase() === "NONSENSE") {
-    return []
-  }
-
-  if (ruleVariant === "dutch" && questionType === "ASK_ANY") {
-    if (move.answer?.main === "HAS_ANY") return ["Can-I? Yes"]
-    if (move.answer?.main === "NO_ANY") return ["Can-I? No"]
-  }
-  const main = formatCaptureAnnouncement(move?.answer)
-  const special = formatAnnouncement(move?.answer?.special, ruleVariant)
-  const checks = String(move?.answer?.special ?? "").toUpperCase() === "CHECK_DOUBLE"
-    && Array.isArray(move?.answer?.checks)
-    ? move.answer.checks.map((check) => formatAnnouncement(check, ruleVariant))
-    : []
-  const items = [...new Set([main, special, ...checks].filter(Boolean))]
-
-  if (questionType !== "ASK_ANY" && normalizedUci) {
-    const combined = items.length ? [`[${normalizedUci}]`, items.join(" · ")].join(" ") : `[${normalizedUci}]`
-    return [combined]
-  }
-
-  return items
-}
-
-function moveTurnStartAnnouncement(move) {
-  if (!move?.move_done) {
-    return ""
-  }
-
-  return formatNextTurnPawnAnnouncement(move?.answer)
-}
-
-function groupAnnouncements(group) {
-  if (!group) {
-    return []
-  }
-
-  return [
-    ...(group.turnStartAnnouncements ?? []),
-    ...group.moves.flatMap((move) => moveAnnouncements(move, group.ruleVariant)),
-  ]
-}
-
-function formatPlySummary(group) {
-  if (!group) {
-    return ""
-  }
-
-  return groupAnnouncements(group).join(" · ")
-}
-
-function buildPlyGroups(moves, ruleVariant) {
-  const groups = []
-  let pendingTurnStartAnnouncement = ""
-
-  for (const move of moves) {
-    const color = move?.color === "black" ? "black" : "white"
-    const previous = groups[groups.length - 1]
-
-    if (previous && previous.color === color) {
-      previous.moves.push(move)
-      previous.lastPly = move?.ply ?? previous.lastPly
-      const nextTurnAnnouncement = moveTurnStartAnnouncement(move)
-      if (nextTurnAnnouncement) {
-        pendingTurnStartAnnouncement = nextTurnAnnouncement
-      }
-      continue
-    }
-
-    groups.push({
-      ruleVariant,
-      id: `${color}-${move?.ply ?? groups.length + 1}`,
-      color,
-      moves: [move],
-      turnStartAnnouncements: pendingTurnStartAnnouncement ? [pendingTurnStartAnnouncement] : [],
-      firstPly: move?.ply ?? 0,
-      lastPly: move?.ply ?? 0,
-    })
-    pendingTurnStartAnnouncement = ""
-
-    const nextTurnAnnouncement = moveTurnStartAnnouncement(move)
-    if (nextTurnAnnouncement) {
-      pendingTurnStartAnnouncement = nextTurnAnnouncement
-    }
-  }
-
-  return groups.map((group, index) => ({
-    ...group,
-    index,
-    turnNumber: Math.floor(index / 2) + 1,
-  }))
-}
-
-function buildMoveRows(moves, ruleVariant) {
-  const groups = buildPlyGroups(moves, ruleVariant)
-  const rows = []
-
-  for (let index = 0; index < groups.length; index += 2) {
-    const first = groups[index]
-    const second = groups[index + 1] ?? null
-    const row = {
-      /* v8 ignore next -- @preserve first is always present while iterating inside groups.length. */
-      moveNumber: first?.turnNumber ?? rows.length + 1,
-      white: null,
-      black: null,
-    }
-
-    if (first?.color === "white") {
-      row.white = first
-      row.black = second?.color === "black" ? second : null
-    } else {
-      row.black = first
-      row.white = second?.color === "white" ? second : null
-    }
-
-    rows.push(row)
-  }
-
-  return rows
-}
-
-function finalTimestampForGroup(group) {
-  if (!group || !Array.isArray(group.moves) || group.moves.length === 0) {
-    return null
-  }
-
-  const final = new Date(group.moves[group.moves.length - 1]?.timestamp ?? "")
-  if (Number.isNaN(final.getTime())) {
-    return null
-  }
-
-  return final
-}
-
-function formatElapsedBetween(startValue, endValue) {
-  const start = new Date(startValue ?? "")
-  const end = new Date(endValue ?? "")
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
-    return "—"
-  }
-
-  let seconds = Math.floor((end.getTime() - start.getTime()) / 1000)
-  const minutes = Math.floor(seconds / 60)
-  seconds -= minutes * 60
-  if (minutes > 0) {
-    return `${minutes}m ${seconds}s`
-  }
-  return `${seconds}s`
-}
-
-function fenForPerspective(replayFen, perspective) {
-  if (!replayFen || typeof replayFen !== "object") {
-    return ""
-  }
-
-  if (perspective === "referee") {
-    return replayFen.full ?? ""
-  }
-
-  return replayFen[perspective] ?? ""
-}
 
 function formatResult(result) {
   if (!result || typeof result !== "object") {
@@ -296,21 +59,6 @@ function formatResultReason(value) {
   }
 
   return normalized.replace(/[_-]+/g, " ")
-}
-
-function formatPerspectiveLabel(group) {
-  if (!group) {
-    return "Start"
-  }
-
-  return `${group.turnNumber}${group.color === "black" ? "B" : "W"}`
-}
-
-function formatTurnNumber(group) {
-  if (!group) {
-    return "0"
-  }
-  return String(group.turnNumber)
 }
 
 function formatUtcDateTime(value) {
@@ -484,7 +232,7 @@ function replayReserveStatus({ moves, selectedPlyGroup, ruleVariant }) {
       return
     }
 
-    if (!isCaptureAnnouncement(move?.answer?.main)) {
+    if (!reviewLog.isCaptureAnnouncement(move?.answer?.main)) {
       return
     }
 
@@ -532,7 +280,7 @@ function replayMaterialStatus({ moves, selectedPlyGroup, ruleVariant, fullFen })
   const pawnsCaptured = { white: 0, black: 0 }
 
   selectedMoves.forEach((move) => {
-    if (!move?.move_done || !isCaptureAnnouncement(move?.answer?.main)) {
+    if (!move?.move_done || !reviewLog.isCaptureAnnouncement(move?.answer?.main)) {
       return
     }
 
@@ -630,45 +378,6 @@ function playerLabel(player) {
   return player.role === "bot" ? `${player.username} (bot)` : player.username
 }
 
-function fenForPly(moves, ply, perspective) {
-  if (ply <= 0) {
-    return STARTING_FENS[perspective]
-  }
-
-  const entry = moves[ply - 1]
-  const replayFen = entry?.replay_fen
-  const visibleFen = fenForPerspective(replayFen, perspective)
-  if (visibleFen) {
-    return visibleFen
-  }
-
-  return STARTING_FENS[perspective]
-}
-
-function previousFullFenForPlyGroup(moves, group) {
-  const firstMove = group?.moves?.[0]
-  const firstIndex = moves.indexOf(firstMove)
-  /* v8 ignore next -- @preserve selected ply groups are built from the moves array; fallback protects handcrafted groups. */
-  const startIndex = firstIndex >= 0 ? firstIndex - 1 : Number(group?.firstPly ?? 1) - 2
-
-  for (let index = startIndex; index >= 0; index -= 1) {
-    const fullFen = fenForPerspective(moves[index]?.replay_fen, "referee")
-    if (fullFen) {
-      return fullFen
-    }
-  }
-
-  return STARTING_FENS.referee
-}
-
-function summarizePlyGroup(group) {
-  if (!group) {
-    return []
-  }
-
-  return groupAnnouncements(group)
-}
-
 function cssPixelValue(styles, cssName, jsName) {
   /* v8 ignore next -- @preserve jsdom and browsers provide getPropertyValue for measured styles; fallback protects hand-rolled style objects. */
   const raw = styles?.getPropertyValue?.(cssName) || styles?.[jsName] || "0"
@@ -727,97 +436,24 @@ function formatReviewLogSummary(moveRows) {
   return `${turnCount} ${turnCount === 1 ? "turn" : "turns"} · ${entryCount} ${entryCount === 1 ? "entry" : "entries"}`
 }
 
-function ReviewMoveRows({ gameCreatedAt, moveRows, moveRowsRef, onSelectMove, selectedPlyGroup }) {
-  return (
-    <ol className="review-page__move-rows" ref={moveRowsRef}>
-      {moveRows.map((row) => (
-        <li key={row.moveNumber} className="review-page__move-row">
-          {(() => {
-            const whiteCompletedAt = finalTimestampForGroup(row.white)
-            const blackCompletedAt = finalTimestampForGroup(row.black)
-            const rowStartedAt =
-              finalTimestampForGroup(moveRows[row.moveNumber - 2]?.black) ??
-              finalTimestampForGroup(moveRows[row.moveNumber - 2]?.white) ??
-              gameCreatedAt
-            const whiteElapsed = whiteCompletedAt ? formatElapsedBetween(rowStartedAt, whiteCompletedAt) : "—"
-            const blackElapsed = blackCompletedAt ? formatElapsedBetween(whiteCompletedAt ?? rowStartedAt, blackCompletedAt) : "—"
-
-            return (
-              <div className="review-page__row-header">
-                <span className="review-page__row-time review-page__row-time--white">{whiteElapsed}</span>
-                <span className="review-page__move-number">{formatTurnNumber(row.white ?? row.black)}</span>
-                <span className="review-page__row-time review-page__row-time--black">{blackElapsed}</span>
-              </div>
-            )
-          })()}
-          <div className="review-page__ply-grid">
-            {["white", "black"].map((color) => {
-              const move = row[color]
-              if (!move) {
-                return <div key={color} className="review-page__ply-card review-page__ply-card--empty" />
-              }
-
-              const announcements = summarizePlyGroup(move)
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  className={`review-page__ply-card${selectedPlyGroup?.id === move.id ? " is-active" : ""}`}
-                  data-ply-index={move.index}
-                  aria-label={`${color === "white" ? "White" : "Black"} ${formatPlySummary(move)}`}
-                  onClick={() => onSelectMove(move)}
-                >
-                  <span className="review-page__ply-color">{color === "white" ? "White" : "Black"}</span>
-                  <ol className="review-page__announcement-list">
-                    {announcements.map((announcement, index) => (
-                      <li key={`${move.id}-${index}`} className="review-page__announcement-item">
-                        <span className="review-page__announcement-badge">{index + 1}</span>
-                        <span>{announcement}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </button>
-              )
-            })}
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
 // eslint-disable-next-line react-refresh/only-export-components
 export const __reviewPageInternals = Object.freeze({
+  ...reviewLog,
   arrowsForMove,
-  buildMoveRows,
-  buildPlyGroups,
   castlingArrowsForUci,
   countPiecesInFen,
   cssPixelValue,
   emptyReserveSummary,
-  fenForPerspective,
-  fenForPly,
-  finalTimestampForGroup,
-  formatAnnouncement,
-  formatCaptureAnnouncement,
   formatDuration,
-  formatElapsedBetween,
-  formatPerspectiveLabel,
-  formatPlySummary,
   formatResult,
   formatResultReason,
   formatReviewLogSummary,
-  formatTurnNumber,
   formatUtcDateTime,
-  groupAnnouncements,
   historicalRatingsForColor,
-  isCaptureAnnouncement,
   isCastlingMove,
   isCastlingUci,
   isMobileReviewViewport,
   measureReviewBoardCardHeight,
-  moveAnnouncements,
-  moveTurnStartAnnouncement,
   movesUpToPly,
   normalizeDropMove,
   normalizeRatings,
@@ -836,7 +472,6 @@ export const __reviewPageInternals = Object.freeze({
   ReviewReservePieces,
   secondsBetween,
   scrollReviewLogElement,
-  summarizePlyGroup,
 })
 
 /* v8 ignore start -- @preserve covered by Review RTL tests; v8 cannot usefully account for every React event/timing branch in this component body. */
@@ -905,8 +540,8 @@ export default function ReviewPage() {
     }
   }, [gameRef])
 
-  const plyGroups = useMemo(() => buildPlyGroups(moves, game?.rule_variant), [moves, game?.rule_variant])
-  const moveRows = useMemo(() => buildMoveRows(moves, game?.rule_variant), [moves, game?.rule_variant])
+  const plyGroups = useMemo(() => reviewLog.buildPlyGroups(moves, game?.rule_variant), [moves, game?.rule_variant])
+  const moveRows = useMemo(() => reviewLog.buildMoveRows(moves, game?.rule_variant), [moves, game?.rule_variant])
   const reviewLogSummary = useMemo(() => formatReviewLogSummary(moveRows), [moveRows])
   const maxGroupIndex = Math.max(plyGroups.length - 1, -1)
   const finalGroup = maxGroupIndex >= 0 ? plyGroups[maxGroupIndex] : null
@@ -1132,26 +767,23 @@ export default function ReviewPage() {
 
   const selectedPlyGroup = currentPly >= 0 ? plyGroups[currentPly] ?? null : null
   const boardFen = useMemo(
-    () => fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, perspective),
+    () => reviewLog.fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, perspective),
     [moves, selectedPlyGroup, perspective],
   )
   const fullBoardFen = useMemo(
-    () => fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, "referee"),
+    () => reviewLog.fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, "referee"),
     [moves, selectedPlyGroup],
   )
   const previousBoardFen = useMemo(
-    () => previousFullFenForPlyGroup(moves, selectedPlyGroup),
+    () => reviewLog.previousFullFenForPlyGroup(moves, selectedPlyGroup),
     [moves, selectedPlyGroup],
   )
-  const overlayState = useMemo(() => {
-    if (perspective !== "referee" && selectedPlyGroup && perspective !== selectedPlyGroup.color) {
-      const opponentOverlay = overlaysForPlyGroup(selectedPlyGroup, previousBoardFen)
-      return { arrows: [], badges: [], captureSquares: opponentOverlay.captureSquares }
-    }
-    return overlaysForPlyGroup(selectedPlyGroup, previousBoardFen)
-  }, [selectedPlyGroup, previousBoardFen, perspective])
-  const counterLabel = selectedPlyGroup ? formatPerspectiveLabel(selectedPlyGroup) : "Start"
-  const maxCounterLabel = finalGroup ? formatPerspectiveLabel(finalGroup) : "0W"
+  const overlayState = useMemo(
+    () => reviewLog.reviewOverlays(selectedPlyGroup, previousBoardFen, perspective),
+    [selectedPlyGroup, previousBoardFen, perspective],
+  )
+  const counterLabel = selectedPlyGroup ? reviewLog.formatPerspectiveLabel(selectedPlyGroup) : "Start"
+  const maxCounterLabel = finalGroup ? reviewLog.formatPerspectiveLabel(finalGroup) : "0W"
   const replayMaterial = useMemo(
     () => replayMaterialStatus({
       moves,

@@ -72,7 +72,7 @@ export function PublicGames() {
   )
 }
 
-function Slider({ label, mode, disabled, update }) {
+function Slider({ label, mode, disabled, update, color }) {
   const [dragged, setDragged] = useState(null)
   const selected = dragged ?? mode
   // A drag can cross several levels. Publish only the final choice.
@@ -87,9 +87,9 @@ function Slider({ label, mode, disabled, update }) {
     if (choice !== mode) update({ mode: choice })
   }
   return (
-    <div className="spectator-slider">
+    <div className="spectator-slider" data-owner={update ? "you" : "opponent"}>
       <label>
-        <strong>{label}</strong>
+        <strong>{label} <span className="slider-side">· {color === "white" ? "White" : "Black"}{!update && " · Read only"}</span></strong>
         <span>{modes[selected]}</span>
         <input aria-label={label} type="range" min="0" max="3" step="1" disabled={disabled}
           value={choices.indexOf(selected)} aria-valuetext={modes[selected]}
@@ -138,8 +138,8 @@ export function SpectatorControls({ gameCode, color }) {
       {data && <>
         <p>Every spectator can see both sides live. The more restrictive setting applies.</p>
         <div className="spectator-sliders">
-          <Slider label="You" mode={data[color]} disabled={saving} update={update} />
-          <Slider label="Opponent" mode={data[other]} disabled />
+          <Slider label="You" color={color} mode={data[color]} disabled={saving} update={update} />
+          <Slider label="Opponent" color={other} mode={data[other]} disabled />
         </div>
         {data.link && <CopyLink token={data.link} gameCode={gameCode} />}
         {data.requests.map(item => (
