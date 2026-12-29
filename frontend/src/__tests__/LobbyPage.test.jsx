@@ -316,7 +316,9 @@ describe("LobbyPage", () => {
       "Open games",
       "Join by code",
       "Lobby stats",
+      "Public games",
     ])
+    expect(headings.at(-1).closest(".lobby-card--stats")).toBe(headings.at(-2).closest(".lobby-card--stats"))
     expect(screen.getByRole("region", { name: "Open games" })).toHaveClass("lobby-card--open-games")
     expect(screen.getByRole("region", { name: "Lobby stats" })).toHaveClass("lobby-card--stats")
     expect(screen.getByRole("region", { name: "Create game" })).not.toHaveClass("lobby-card--open-games", "lobby-card--stats")

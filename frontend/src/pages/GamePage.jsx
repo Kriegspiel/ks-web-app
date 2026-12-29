@@ -1,3 +1,4 @@
+import { SpectatorControls } from "../components/Spectators"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import ChessBoard from "../components/ChessBoard.jsx"
@@ -3837,6 +3838,9 @@ export default function GamePage() {
             </section>
           ) : null}
 
+          {gameState.state === "active" && !isCompleted && (
+            <SpectatorControls key={gameRef} gameCode={gameRef} color={gameState.your_color} />
+          )}
           <div className="game-layout">
             <section className="game-card game-card--board" aria-label="Board" ref={boardCardRef}>
               {canSeedOpponentPhantoms ? (

@@ -1,3 +1,4 @@
+import { PublicGames } from "../components/Spectators"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import {
@@ -1050,6 +1051,7 @@ export default function LobbyPage() {
             </div>
           </div>
         ) : null}
+        <PublicGames />
       </section>
 
       <VersionStamp className="lobby-page__footer-version" />

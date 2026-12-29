@@ -10,6 +10,8 @@ const sharedFooterRealDirectory = fs.realpathSync(sharedFooterDirectory)
 export default defineConfig({
   plugins: [react()],
   build: {
+    minify: "terser",
+    terserOptions: { compress: { passes: 2 } },
     manifest: true,
     // Open tabs may request older route chunks after the next deployment.
     emptyOutDir: false,

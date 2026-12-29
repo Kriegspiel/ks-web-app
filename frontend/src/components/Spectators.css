@@ -1,0 +1,87 @@
+.spectator-controls, .public-games {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-block: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.public-games { padding-top: 1.25rem; }
+.public-games > p, .spectator-controls p, .spectator-viewers {
+  color: var(--muted);
+  font-size: .93rem;
+  margin: .35rem 0 .85rem;
+}
+.spectator-controls summary {
+  cursor: pointer;
+  padding: .75rem 0;
+  font-weight: 650;
+}
+.spectator-controls summary strong, .watch-heading strong { color: var(--success); }
+.spectator-controls summary span { color: var(--danger); }
+.spectator-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 3rem;
+  margin: 1.25rem 0;
+}
+.spectator-slider label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: .95rem;
+}
+.spectator-slider label strong, .spectator-slider .chosen {
+  font-weight: 750;
+  color: var(--text);
+}
+.spectator-slider input[type="range"] {
+  width: calc(75% + 16px);
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  margin: 0 auto;
+  flex: 0 0 calc(75% + 16px);
+  margin-inline: calc(12.5% - 8px);
+  accent-color: var(--success);
+  cursor: pointer;
+}
+.spectator-slider input:disabled { cursor: default; }
+.spectator-slider > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.spectator-row, .spectator-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding: .7rem 0;
+}
+.spectator-row { border-top: 1px solid var(--border); }
+.spectator-row > div { flex: 1 1 12rem; }
+.spectator-copy input { flex: 1 1 15rem; min-width: 0; }
+.spectator-viewers { margin-top: .8rem; }
+.watch-heading { overflow-wrap: anywhere; }
+.watch-heading h1, .watch-log h2 { margin: 0; }
+.watch-heading p { margin: .35rem 0; color: var(--muted); }
+.watch-page .game-clocks { margin-top: .85rem; }
+.watch-log {
+  background: var(--referee-log-bg);
+  padding: 1rem;
+  align-self: start;
+  margin-top: 1rem;
+  min-width: 0;
+}
+.watch-log ol { list-style: none; padding: 0; max-height: 64vh; overflow-y: auto; margin-bottom: 0; }
+.watch-log li {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  padding: .85rem 0;
+  border-top: 1px solid var(--border);
+  font-size: .94rem;
+}
+.watch-log li:first-child { font-weight: 650; }
