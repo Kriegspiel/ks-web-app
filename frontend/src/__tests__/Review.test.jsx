@@ -1088,7 +1088,7 @@ describe("ReviewPage", () => {
     await screen.findByText(/Game stats/i)
     expect(screen.getByRole("link", { name: "notifil" })).toHaveAttribute("href", "/user/notifil")
     expect(screen.getByRole("link", { name: "llm_haiku (bot)" })).toHaveAttribute("href", "/user/llm_haiku")
-    expect(screen.getByText("2026-04-05 12:00:00 UTC")).toBeInTheDocument()
+    expect(screen.getByText(/^2026-04-05 12:00:00 UTC · /)).toBeInTheDocument()
     expect(screen.getByText("3m 12s")).toBeInTheDocument()
   })
 

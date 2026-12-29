@@ -1,0 +1,67 @@
+import { useState } from "react"
+import { Link, Navigate, useParams } from "react-router"
+import { useTournamentFeed } from "../services/tournaments"
+import { formatRuleVariant } from "../utils/rules"
+import { formatUtcDateTime } from "../utils/dateTime"
+import TournamentForm from "./TournamentForm"
+import "./Tournaments.css"
+
+export function EventRows({ events }) {
+  return <ul className="event-list">{events.map(event =>
+    <li key={event.id}>
+      <div><Link to={"/tournaments/" + event.code}>{event.name}</Link> <code>{event.code}</code></div>
+      <span className={"event-phase " + event.phase}>{event.phase}</span>
+      <span className="wide">Arena · {formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · {event.entrants} entrants</span>
+      <span className="wide">{event.phase === "live" ? "Ends " + formatUtcDateTime(event.end) : formatUtcDateTime(event.start)}</span>
+    </li>
+  )}</ul>
+}
+
+export function TournamentLobby({ user, bots, feed }) {
+  const events = feed.data?.events ?? []
+  const ongoing = events.filter(e => e.phase !== "upcoming")
+  const upcoming = events.filter(e => e.phase === "upcoming")
+  return <>
+    <section className="lobby-card">
+      <h2>Create tournament</h2>
+      {user?.role === "guest" ? <p>A registered account is required to organize or play.</p> : <TournamentForm bots={bots} />}
+    </section>
+    <section className="lobby-card tournament-schedule">
+      <h2>Live tournaments</h2>
+      {feed.failed ? <p>Unable to refresh tournaments.</p> : null}
+      {ongoing.length ? <EventRows events={ongoing} /> : <p>No live events.</p>}
+      <h2>Upcoming tournaments</h2>
+      {upcoming.length ? <EventRows events={upcoming} /> : <p>No upcoming events.</p>}
+      <nav className="tournament-links"><Link to="/tournaments/mine">My tournaments</Link>
+        <Link to="/tournaments/history">Tournament history</Link></nav>
+    </section>
+  </>
+}
+
+export function TournamentIndex({ scope }) {
+  const [offset, setOffset] = useState(0)
+  const { data, failed } = useTournamentFeed(`tournaments?scope=${scope}&offset=${offset}`)
+  return <main className="page-shell arena-page">
+    <Link to="/lobby">Lobby</Link>
+    <h1>{scope === "mine" ? "My tournaments" : "Tournament history"}</h1>
+    {failed && <p role="alert">Unable to load tournaments.</p>}
+    {data && (data.events.length ? <EventRows events={data.events} /> : <p>No tournaments yet.</p>)}
+    <nav className="tournament-links">
+      {offset > 0 && <button onClick={() => setOffset(offset - 50)}>Previous</button>}
+      {data?.more && <button onClick={() => setOffset(offset + 50)}>Next</button>}
+    </nav>
+  </main>
+}
+
+export function TournamentStats({ username }) {
+  const { data } = useTournamentFeed("tournaments/stats/" + encodeURIComponent(username))
+  return data && <p>Arenas played {data.participations} · Victories {data.victories} · Podium finishes {data.podiums}</p>
+}
+
+export function ShortCode() {
+  const { code } = useParams()
+  const { data, failed } = useTournamentFeed("resolve/" + encodeURIComponent(code))
+  if (failed) return <main className="page-shell">Unknown or expired code. <Link to="/lobby">Lobby</Link></main>
+  if (!data) return <main className="page-shell">Opening link…</main>
+  return <Navigate replace to={data.path} />
+}

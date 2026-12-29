@@ -113,3 +113,10 @@ it("strips spectator links from errors and navigation breadcrumbs", async () => 
   expect(JSON.stringify(beforeSend(event))).not.toContain("secret")
   expect(event.breadcrumbs[0].data.to).toBe("/lobby#stats")
 })
+
+it("removes private invitations from headers, URLs and navigation history", async () => {
+  const { beforeSend } = await import("../sentry")
+  const url = "/tournaments/ABCDEF#invite=private-secret"
+  const event = { request: { url, headers: { "X-Tournament-Invitation": "private-secret" } }, breadcrumbs: [{data:{from:url}}] }
+  expect(JSON.stringify(beforeSend(event))).not.toContain("private-secret")
+})

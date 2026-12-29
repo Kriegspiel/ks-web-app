@@ -5,6 +5,8 @@ import AttributionCapture from "./components/AttributionCapture"
 import { AuthProvider } from "./context/AuthContext"
 import { ThemeProvider } from "./context/ThemeContext"
 import { useAuth } from "./hooks/useAuth"
+import { ShortCode, TournamentIndex } from "./pages/TournamentLists"
+import TournamentPage from "./pages/TournamentPage"
 import LobbyPage from "./pages/LobbyPage"
 import JoinPage from "./pages/JoinPage"
 import LoginPage from "./pages/LoginPage"
@@ -215,6 +217,10 @@ export function AppRoutes() {
               </RequireAuth>
             )}
           />
+          <Route path="/tournaments/mine" element={<RequireAuth><TournamentIndex key="mine" scope="mine" /></RequireAuth>} />
+          <Route path="/tournaments/history" element={<TournamentIndex key="history" scope="history" />} />
+          <Route path="/tournaments/:code" element={<TournamentPage />} />
+          <Route path="/:code" element={<ShortCode />} />
           <Route path="/game/:gameCode/watch" element={<WatchPage />} />
           <Route path="/join/:gameCode" element={<JoinPage />} />
           <Route

@@ -1,3 +1,5 @@
+import { TournamentLobby, EventRows } from "./TournamentLists"
+import { tournamentRequest, useTournamentFeed } from "../services/tournaments"
 import { PublicGames } from "../components/Spectators"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
@@ -416,6 +418,9 @@ export const __lobbyPageInternals = Object.freeze({
 export default function LobbyPage() {
   const navigate = useNavigate()
   const { user, actionError } = useAuth()
+  const [tab, setTab] = useState("games")
+  const feed = useTournamentFeed("tournaments", 5000)
+  const live = (feed.data?.events ?? []).filter(event => event.phase === "live")
   const [joinCode, setJoinCode] = useState("")
   const [joiningGame, setJoiningGame] = useState(false)
   const [createResult, setCreateResult] = useState(null)
@@ -687,13 +692,18 @@ export default function LobbyPage() {
     event.preventDefault()
     const normalizedCode = joinCode.trim().toUpperCase()
     if (!normalizedCode) {
-      showLobbyToast("danger", "Enter a game code to join.")
+      showLobbyToast("danger", "Enter a game or tournament code.")
       return
     }
 
     setJoiningGame(true)
 
     try {
+      const target = await tournamentRequest("resolve/" + encodeURIComponent(normalizedCode))
+      if (target.path && !target.path.startsWith("/join/")) {
+        navigate(target.path)
+        return
+      }
       const joined = await joinGame(normalizedCode)
       setJoinCode("")
       await Promise.all([refreshOpenGames(), refreshMyGames()])
@@ -850,6 +860,12 @@ export default function LobbyPage() {
 
       {actionError ? <p className="auth-error" role="alert">{actionError}</p> : null}
 
+      <nav className="lobby-tabs" aria-label="Lobby sections">
+        <button aria-pressed={tab === "games"} onClick={() => setTab("games")}>Games</button>
+        <button aria-pressed={tab === "tournaments"} onClick={() => setTab("tournaments")}>Tournaments</button>
+      </nav>
+      <div className="lobby-columns" data-tab={tab}>
+      <div className="lobby-games">
       <section className="lobby-card" aria-labelledby="create-game-heading">
         <h2 id="create-game-heading">Create game</h2>
         <form onSubmit={handleCreateGame} className="lobby-create-form">
@@ -1010,10 +1026,13 @@ export default function LobbyPage() {
         ) : null}
       </section>
 
+      </div>
+      <div className="lobby-tournaments"><TournamentLobby user={user} bots={bots} feed={feed} /></div>
+      </div>
       <section className="lobby-card" aria-labelledby="join-game-heading">
         <h2 id="join-game-heading">Join by code</h2>
         <form onSubmit={handleJoinByCode} className="lobby-join-form">
-          <label htmlFor="join-game-code">Game code</label>
+          <label htmlFor="join-game-code">Game or tournament code</label>
           <input
             id="join-game-code"
             name="join-game-code"
@@ -1023,7 +1042,7 @@ export default function LobbyPage() {
             onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
             placeholder="ABC123"
           />
-          <button type="submit" disabled={joiningGame}>{joiningGame ? "Joining…" : "Join game"}</button>
+          <button type="submit" disabled={joiningGame}>{joiningGame ? "Joining…" : "Join by code"}</button>
         </form>
       </section>
 
@@ -1051,7 +1070,12 @@ export default function LobbyPage() {
             </div>
           </div>
         ) : null}
-        <PublicGames />
+        <div className="lobby-columns lobby-public">
+          <PublicGames />
+          <div className="public-games"><h2>Live tournaments</h2>
+            {live.length ? <EventRows events={live} /> : <p>No live public tournaments.</p>}
+          </div>
+        </div>
       </section>
 
       <VersionStamp className="lobby-page__footer-version" />

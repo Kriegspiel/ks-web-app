@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.3 — Find and play live Arenas
+
+Create or join a tournament alongside ordinary games in the Lobby. Follow live scores, enter each assigned board automatically and return to the standings after play. The app shows the opening countdown alongside the game clocks, and timestamps include UTC and local time with the time zone and offset.
+
 ## 1.7.2 — Spectator controls below the game
 
 Open **Spectators** below **Actions** in an active game. **Watching now** sits to the right of the stacked sliders when there’s room and below them on narrow screens.

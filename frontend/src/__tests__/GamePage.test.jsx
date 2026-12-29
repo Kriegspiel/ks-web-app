@@ -961,7 +961,7 @@ describe("GamePage", () => {
 
     expect(await screen.findAllByText(/1 pawn try/)).not.toHaveLength(0)
     expect(screen.queryByText(/illegal move/i)).not.toBeInTheDocument()
-    expect(mockApi.recoverPendingGameActions).toHaveBeenCalledWith("2CX43N", "notifil", expect.any(Function))
+    expect(mockApi.recoverPendingGameActions).toHaveBeenCalledWith("new-game", "notifil", expect.any(Function))
   })
 
   it("keeps_wild16_pawn_try_counts_as_announcements_not_numeric_codes", async () => {
@@ -1423,9 +1423,9 @@ describe("GamePage", () => {
 
     expect(boardShell).toBeInTheDocument()
     expect(boardShell.compareDocumentPosition(clocks) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText("10:01")).toBeInTheDocument()
+    expect(within(clocks).getByText(/10:0[01]/)).toBeInTheDocument()
     expect(screen.getByText("9:58")).toBeInTheDocument()
-    expect(clocks.querySelector(".game-clock--active")).toBeNull()
+    expect(clocks.querySelector(".game-clock--active")).toHaveTextContent("White")
   })
 
   it("keeps_referee_log_stuck_to_new_entries_until_user_scrolls_away", async () => {
@@ -1661,7 +1661,7 @@ describe("GamePage", () => {
     const summary = await screen.findByLabelText("Completed game summary")
     expect(within(summary).getByText("You won by checkmate")).toBeInTheDocument()
     expect(within(summary).getByText("White wins by checkmate")).toBeInTheDocument()
-    expect(within(summary).getByText("2026-04-05 12:03:12 UTC")).toBeInTheDocument()
+    expect(within(summary).getByText(/^2026-04-05 12:03:12 UTC · /)).toBeInTheDocument()
     expect(within(summary).getByText("3m 12s")).toBeInTheDocument()
     expect(within(summary).getByRole("link", { name: "notifil" })).toHaveAttribute("href", "/user/notifil")
     expect(within(summary).getByRole("link", { name: "llm_haiku (bot)" })).toHaveAttribute("href", "/user/llm_haiku")

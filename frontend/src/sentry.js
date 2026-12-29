@@ -14,6 +14,7 @@ const SENSITIVE_REQUEST_HEADERS = new Set([
   "proxy-authorization",
   "set-cookie",
   "x-bot-registration-key",
+  "x-tournament-invitation",
 ])
 
 export function parseSampleRate(value) {
@@ -31,7 +32,7 @@ export function beforeSend(event) {
   // Keep the share credential out of error reports and navigation breadcrumbs.
   for (const data of [event?.request, ...(event?.breadcrumbs ?? []).map(crumb => crumb.data)]) {
     for (const key of ["url", "from", "to"]) {
-      if (typeof data?.[key] === "string") data[key] = data[key].replace(/(\/watch[^#]*)#.*$/, "$1")
+      if (typeof data?.[key] === "string") data[key] = data[key].replace(/((?:\/watch|\/tournaments\/)[^#]*)#.*$/, "$1")
     }
   }
   const headers = event?.request?.headers

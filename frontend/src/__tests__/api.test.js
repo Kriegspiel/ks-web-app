@@ -420,3 +420,27 @@ describe("user helpers", () => {
     await expect(invoke()).rejects.toEqual({ status: undefined, code: undefined, message })
   })
 })
+
+it("keeps an ordinary bot request waiting only after a definite capacity refusal", async () => {
+  const busy = { response: {status:409, data:{ error:{ code:"BOT_BUSY" } } } }
+  vi.useFakeTimers()
+  try {
+    vi.spyOn(api,"post").mockRejectedValueOnce(busy).mockResolvedValueOnce({data:{game_id:"stable"}}).mockRejectedValueOnce(busy)
+    const waiting = createGame({opponent_type:"bot"})
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await waiting).toEqual({game_id:"stable"})
+    api.post.mockReset().mockRejectedValueOnce({response:{data:{error:{code:"BOT_BUSY",details:{game_id:"first-offer"}}}}})
+      .mockResolvedValueOnce({data:{game_id:"first-offer"}}).mockRejectedValueOnce(busy)
+    const waitForOffer = joinGame("ABCDEF")
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await waitForOffer).toEqual({game_id:"first-offer"})
+    expect(api.post).toHaveBeenLastCalledWith("/api/game/join/first-offer")
+    const leaving = expect(joinGame("ABCDEF")).rejects.toMatchObject({code:"BOT_BUSY"})
+    window.history.pushState(null,"","/elsewhere")
+    await vi.advanceTimersByTimeAsync(2000)
+    await leaving
+  } finally {
+    window.history.replaceState(null,"","/")
+    vi.useRealTimers()
+  }
+})

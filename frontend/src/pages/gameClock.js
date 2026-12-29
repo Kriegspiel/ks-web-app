@@ -1,9 +1,4 @@
-function isBeforeFirstCompletedMove(gameState, moveNumber) {
-  const numericMoveNumber = Number(moveNumber)
-  return gameState === "active" && Number.isFinite(numericMoveNumber) && numericMoveNumber <= 1
-}
-
-export function projectClock(clock, { gameState = "active", moveNumber, syncedAtMs, nowMs } = {}) {
+export function projectClock(clock, { gameState = "active", syncedAtMs, nowMs } = {}) {
   if (!clock || typeof clock !== "object") {
     return null
   }
@@ -11,10 +6,12 @@ export function projectClock(clock, { gameState = "active", moveNumber, syncedAt
   let whiteRemaining = Number(clock.white_remaining)
   let blackRemaining = Number(clock.black_remaining)
   const rawActiveColor = clock.active_color === "white" || clock.active_color === "black" ? clock.active_color : null
-  const activeColor = isBeforeFirstCompletedMove(gameState, moveNumber) ? null : rawActiveColor
+  const activeColor = rawActiveColor
+  let opening = clock.opening_remaining
 
   if (gameState === "active" && activeColor && Number.isFinite(syncedAtMs) && Number.isFinite(nowMs)) {
     const elapsedSeconds = Math.max(0, (nowMs - syncedAtMs) / 1000)
+    if (Number.isFinite(opening)) opening = Math.max(0, opening - elapsedSeconds)
     if (activeColor === "white" && Number.isFinite(whiteRemaining)) {
       whiteRemaining = Math.max(0, whiteRemaining - elapsedSeconds)
     }
@@ -24,6 +21,7 @@ export function projectClock(clock, { gameState = "active", moveNumber, syncedAt
   }
 
   return {
+    ...(Number.isFinite(opening) ? { opening_remaining: opening } : {}),
     white_remaining: whiteRemaining,
     black_remaining: blackRemaining,
     active_color: activeColor,
@@ -38,14 +36,7 @@ export function reconcileClockSnapshot(previousState, nextState, { previousSynce
 
   const previousClock = previousState?.clock
   const rawNextActiveColor = nextClock.active_color === "white" || nextClock.active_color === "black" ? nextClock.active_color : null
-  const nextActiveColor = isBeforeFirstCompletedMove(nextState?.state, nextState?.move_number) ? null : rawNextActiveColor
-
-  if (rawNextActiveColor && !nextActiveColor) {
-    return {
-      ...nextClock,
-      active_color: null,
-    }
-  }
+  const nextActiveColor = rawNextActiveColor
 
   const sameActiveStretch =
     previousState?.state === "active" &&
@@ -55,7 +46,7 @@ export function reconcileClockSnapshot(previousState, nextState, { previousSynce
     previousClock?.active_color === nextActiveColor &&
     nextActiveColor
 
-  if (!sameActiveStretch) {
+  if (!sameActiveStretch || nextClock.recovered_at !== previousClock.recovered_at) {
     return nextClock
   }
 

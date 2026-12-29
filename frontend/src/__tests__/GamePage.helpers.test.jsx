@@ -262,7 +262,7 @@ describe("GamePage helper functions", () => {
   it("formats game summary, move, reserve, material, and phantom helper values", () => {
     expect(h.formatUtcDateTime("")).toBe("—")
     expect(h.formatUtcDateTime("not-a-date")).toBe("—")
-    expect(h.formatUtcDateTime("2026-01-02T03:04:05Z")).toBe("2026-01-02 03:04:05 UTC")
+    expect(h.formatUtcDateTime("2026-01-02T03:04:05Z")).toMatch(/^2026-01-02 03:04:05 UTC · /)
     expect(h.formatDuration("bad", "later")).toBe("—")
     expect(h.formatDuration("2026-01-01T00:00:00Z", "2026-01-01T00:00:05Z")).toBe("5s")
     expect(h.formatDuration("2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z")).toBe("1h 0m 0s")

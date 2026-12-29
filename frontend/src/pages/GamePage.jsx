@@ -1,6 +1,8 @@
+import { arenaEntry } from "../services/tournaments"
+import { formatUtcDateTime as timestamp } from "../utils/dateTime"
 import { SpectatorControls } from "../components/Spectators"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 import ChessBoard from "../components/ChessBoard.jsx"
 import PromotionModal from "../components/PromotionModal"
 import VersionStamp from "../components/VersionStamp"
@@ -1322,13 +1324,7 @@ function formatUtcDateTime(value) {
     return "—"
   }
 
-  const year = date.getUTCFullYear()
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0")
-  const day = String(date.getUTCDate()).padStart(2, "0")
-  const hours = String(date.getUTCHours()).padStart(2, "0")
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0")
-  const seconds = String(date.getUTCSeconds()).padStart(2, "0")
-  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds} UTC`
+  return timestamp(value)
 }
 
 function formatDuration(startValue, endValue) {
@@ -2033,7 +2029,15 @@ export const __gamePageInternals = Object.freeze({
 export default function GamePage() {
   const navigate = useNavigate()
   const { gameCode, gameId } = useParams()
-  const gameRef = gameCode ?? gameId ?? ""
+  const arena = useLocation().state?.arena
+  const gameRef = arena?.game ?? gameCode ?? gameId ?? ""
+  useEffect(() => {
+    if (!arena) return
+    const timer = setInterval(() => {
+      void arenaEntry(arena.code, arena.id, "heartbeat").catch(() => {})
+    }, 8000)
+    return () => clearInterval(timer)
+  }, [arena])
   const { user } = useAuth()
   const playerId = user?.user_id ?? user?.username
 
@@ -2157,15 +2161,17 @@ export default function GamePage() {
     const requestedGameRef = gameRef
     try {
       const stateRequest = getGameState(requestedGameRef)
-      // Recover pending actions independently of the first board read. Each
-      // successful recovery can bring the board up to date on its own.
+      // Short codes can be recycled. Recover only the immutable board's pending actions.
       if (recoverPending && playerId) {
-        void recoverPendingGameActions(requestedGameRef, playerId, async () => {
+        const identity = /^[A-Z0-9]{6}$/i.test(requestedGameRef)
+          ? stateRequest.then(snapshot => snapshot.game_id)
+          : Promise.resolve(requestedGameRef)
+        void identity.then(id => recoverPendingGameActions(id, playerId, async () => {
           await stateRequest.catch(() => {})
           if (requestedGameRef === previousGameRefRef.current) {
             void pollState({ silent: true, force: true, recoverPending: false })
           }
-        }).catch(() => {})
+        })).catch(() => {})
       }
       const state = await stateRequest
       if (requestId !== stateRequestIdRef.current || requestedGameRef !== previousGameRefRef.current) {
@@ -2196,6 +2202,10 @@ export default function GamePage() {
       if (requestId !== stateRequestIdRef.current || requestedGameRef !== previousGameRefRef.current) {
         return
       }
+      if (arena && requestError.status === 404) {
+        navigate("/tournaments/" + arena.code, { replace: true, state: { returned: arena.game, tournamentId: arena.id } })
+        return
+      }
       if (isGameAccessDeniedError(requestError)) {
         try {
           const publicStatus = await getGamePublicStatus(requestedGameRef)
@@ -2220,7 +2230,7 @@ export default function GamePage() {
         setLoading(false)
       }
     }
-  }, [captureViewport, gameRef, navigate, playerId])
+  }, [arena, captureViewport, gameRef, navigate, playerId])
 
   const pollMetadata = useCallback(async () => {
     if (!gameRef) {
@@ -2529,9 +2539,7 @@ export default function GamePage() {
       return undefined
     }
 
-    const numericMoveNumber = Number(gameState?.move_number)
-    const clockIsBeforeFirstCompletedMove = Number.isFinite(numericMoveNumber) && numericMoveNumber <= 1
-    if (gameState?.state !== "active" || !gameState?.clock?.active_color || clockIsBeforeFirstCompletedMove) {
+    if (gameState?.state !== "active" || !gameState?.clock?.active_color) {
       return undefined
     }
 
@@ -2560,6 +2568,9 @@ export default function GamePage() {
   const possibleActions = gameState?.possible_actions ?? []
   const signedInAs = user?.username ?? user?.email ?? "player"
   const isCompleted = gameState?.state === "completed" || gameMeta?.state === "completed"
+  useEffect(() => {
+    if (arena && isCompleted) navigate("/tournaments/" + arena.code, { replace: true, state: { returned: arena.game, tournamentId: arena.id } })
+  }, [arena, isCompleted, navigate])
   const canMove = !isCompleted && gameState?.state === "active" && possibleActions.includes("move") && !submittingAction
   const phantomsEnabled = !isCompleted && gameState?.state === "active"
   const boardPhantomSquares = phantomsEnabled ? phantomSquares : []
@@ -2651,7 +2662,7 @@ export default function GamePage() {
       return
     }
 
-    const activeRemaining = activeClockColor === "white" ? displayClock?.white_remaining : displayClock?.black_remaining
+    const activeRemaining = displayClock?.opening_remaining ?? (activeClockColor === "white" ? displayClock?.white_remaining : displayClock?.black_remaining)
     if (!Number.isFinite(activeRemaining) || activeRemaining > 0) {
       clockExpiryPollRef.current = ""
       return
@@ -2671,6 +2682,7 @@ export default function GamePage() {
     pollState({ silent: true, preserveViewport: false, force: true })
   }, [
     activeClockColor,
+    displayClock?.opening_remaining,
     displayClock?.black_remaining,
     displayClock?.white_remaining,
     gameRef,
@@ -3564,7 +3576,7 @@ export default function GamePage() {
     const isCurrentSubmitAttempt = () => submitMoveContextRef.current?.id === attemptId
 
     try {
-      const result = await submitMove(gameRef, uci, playerId)
+      const result = await submitMove(gameState?.game_id ?? gameRef, uci, playerId)
       if (!isCurrentSubmitAttempt()) {
         return
       }
@@ -3653,7 +3665,7 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      const answer = await askAny(gameRef, playerId)
+      const answer = await askAny(gameState?.game_id ?? gameRef, playerId)
       if (isDutch && typeof answer?.has_any === "boolean") {
         // Honor the confirmed answer even if the following board read fails.
         setGameState((current) => {
@@ -3692,7 +3704,7 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      await resignGame(gameRef, playerId)
+      await resignGame(gameState?.game_id ?? gameRef, playerId)
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
       setActionError(gameRequestErrorMessage(requestError, "Unable to resign right now."))
@@ -3712,7 +3724,7 @@ export default function GamePage() {
     captureViewport()
 
     try {
-      await deleteWaitingGame(gameRef)
+      await deleteWaitingGame(gameState?.game_id ?? gameRef)
       navigate("/lobby")
     } catch (requestError) {
       setActionError(gameRequestErrorMessage(requestError, "Unable to close this waiting game right now."))
@@ -3937,6 +3949,9 @@ export default function GamePage() {
                 </div>
               </div>
 
+              {displayClock?.opening_remaining != null && (
+                <strong className="opening-clock">{activeClockColor === "white" ? "White" : "Black"} must move within {Math.ceil(displayClock.opening_remaining)}s</strong>
+              )}
               {dragPreviewPiece ? (
                 <div className="game-drag-preview" ref={dragPreviewRef} aria-hidden="true">
                   <img src={PIECE_ASSETS[dragPreviewPiece]} alt="" draggable="false" />

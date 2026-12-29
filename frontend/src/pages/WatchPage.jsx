@@ -26,6 +26,7 @@ function LiveClocks({ game }) {
       {["white", "black"].map(side => (
         <div key={side} className={`game-clock ${clock.active_color === side ? "game-clock--active" : ""}`}>
           <span className="game-clock__label">{sides[side]}</span>
+          {side === clock.active_color && clock.opening_remaining != null && <span>First move · {Math.ceil(clock.opening_remaining)}s</span>}
           <strong className="game-clock__time">{formatClock(clock[side + "_remaining"])}</strong>
         </div>
       ))}
