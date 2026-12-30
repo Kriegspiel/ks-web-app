@@ -5,7 +5,8 @@ button.copy-code {
   gap: 0.25rem;
   padding: 0 0.125rem;
   margin: 0;
-  max-width: 100%;
+  flex: none;
+  white-space: nowrap;
   border-color: transparent;
   background: transparent;
   color: var(--muted);
@@ -30,7 +31,6 @@ button.copy-code > span {
   border-radius: 2px;
   background: color-mix(in srgb, var(--surface-alt) 88%, transparent);
   color: var(--text);
-  overflow-wrap: anywhere;
 }
 
 button.copy-code > svg { flex: none; }

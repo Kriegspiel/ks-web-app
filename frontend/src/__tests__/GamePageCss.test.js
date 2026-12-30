@@ -40,5 +40,6 @@ describe("GamePage CSS", () => {
     const shared = readFileSync(resolve(process.cwd(), "src/components/CopyCode.css"), "utf8")
     expect(shared).toContain("button.copy-code:hover,\nbutton.copy-code:focus-visible")
     expect(shared).toContain("ui-monospace")
+    expect(shared).toContain("white-space: nowrap;")
   })
 })
