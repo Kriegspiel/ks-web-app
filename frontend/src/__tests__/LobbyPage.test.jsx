@@ -201,6 +201,8 @@ describe("LobbyPage", () => {
     expect(css).toContain(".lobby-created-game__line")
     expect(css).toContain(".lobby-created-game__copy-link-button")
     expect(css).toContain(".lobby-bot-tier-picker__option.is-unavailable")
+    const botDetails = css.match(/\.lobby-bot-tier-picker__details\s*\{([^}]+)\}/)[1]
+    expect(botDetails).toContain("flex-wrap: wrap;")
     expect(css).not.toContain("background: rgba(248, 250, 252, 0.72);")
   })
 
@@ -776,6 +778,19 @@ describe("LobbyPage", () => {
       rule_variant: "berkeley_any", opponent_type: "bot", bot_id: "sol-agent",
     })))
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/game/SOL123"))
+  })
+
+  it("gives_the_bot_picker_its_own_row_below_both_opponent_choices", async () => {
+    renderPage()
+    const botChoice = await screen.findByLabelText("Bot")
+    fireEvent.click(botChoice)
+    const picker = await openBotPicker()
+    const row = picker.closest(".lobby-bot-picker")
+    expect(row.parentElement).toBe(botChoice.form)
+    expect(row.previousElementSibling).toContainElement(botChoice)
+    expect(row.previousElementSibling).toContainElement(screen.getByLabelText("Human"))
+    expect(row).toContainElement(screen.getByRole("listbox"))
+    expect(row.nextElementSibling).toBe(screen.getByRole("button", { name: "Create bot game" }))
   })
 
   it("keeps_an_eligible_explicit_choice_when_switching_opponent_types", async () => {

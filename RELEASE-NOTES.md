@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.11 — Readable bot names in the Lobby
+
+The bot picker now spans the full width of the game form below the Human and Bot choices. Long names and tier requirements wrap onto separate lines when space is tight.
+
 ## 1.7.10 — Profile achievements
 
 Removed the horizontal line between the achievement description and rarity percentage on player profiles.

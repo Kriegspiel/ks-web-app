@@ -131,9 +131,11 @@ function BotPickerOptionContent({ bot, unavailable = false }) {
     <>
       <span className="lobby-bot-tier-picker__rating">{botRating(bot)}</span>
       <span className="lobby-bot-tier-picker__separator">-</span>
-      <span className="lobby-bot-tier-picker__name">{botPickerName(bot)}</span>
-      {unavailable ? <span className="lobby-bot-tier-picker__limit">Requires {botRequiredTierCode(bot)}</span> : null}
-      {limitLabel ? <span className="lobby-bot-tier-picker__limit">({limitLabel})</span> : null}
+      <span className="lobby-bot-tier-picker__details">
+        <span className="lobby-bot-tier-picker__name">{botPickerName(bot)}</span>
+        {unavailable ? <span className="lobby-bot-tier-picker__limit">Requires {botRequiredTierCode(bot)}</span> : null}
+        {limitLabel ? <span className="lobby-bot-tier-picker__limit">({limitLabel})</span> : null}
+      </span>
     </>
   )
 }
@@ -843,27 +845,27 @@ export default function LobbyPage() {
                       <span className="lobby-opponent-description">Start immediately against an available bot.</span>
                     </span>
                   </label>
-
-                  {opponentType === "bot" ? (
-                    <div className="lobby-bot-picker">
-                      <BotTierPicker
-                        bots={supportedBots}
-                        selectedBotId={selectedBotId}
-                        isBotAvailable={(bot) => botAvailableForViewer(bot, viewerBotTier)}
-                        onChange={setSelectedBotId}
-                        onUnavailable={(bot) => navigate(subscriptionPathForBot(bot))}
-                      />
-                      {!supportedBots.length ? <p className="lobby-meta">No bots support this ruleset.</p> : null}
-                      {supportedBots.length > 0 && !availableSupportedBots.length ? (
-                        <p className="lobby-meta">Upgrade your tier to play bots for this ruleset.</p>
-                      ) : null}
-                      {selectedBot ? <p className="lobby-meta">{normalizeBotDescription(selectedBot)}</p> : null}
-                      {botsError ? <p className="auth-error" role="alert">{botsError}</p> : null}
-                    </div>
-                  ) : null}
                 </div>
               </div>
             </div>
+
+            {opponentType === "bot" ? (
+              <div className="lobby-bot-picker">
+                <BotTierPicker
+                  bots={supportedBots}
+                  selectedBotId={selectedBotId}
+                  isBotAvailable={(bot) => botAvailableForViewer(bot, viewerBotTier)}
+                  onChange={setSelectedBotId}
+                  onUnavailable={(bot) => navigate(subscriptionPathForBot(bot))}
+                />
+                {!supportedBots.length ? <p className="lobby-meta">No bots support this ruleset.</p> : null}
+                {supportedBots.length > 0 && !availableSupportedBots.length ? (
+                  <p className="lobby-meta">Upgrade your tier to play bots for this ruleset.</p>
+                ) : null}
+                {selectedBot ? <p className="lobby-meta">{normalizeBotDescription(selectedBot)}</p> : null}
+                {botsError ? <p className="auth-error" role="alert">{botsError}</p> : null}
+              </div>
+            ) : null}
 
             <button type="submit" disabled={creatingGame}>
               {creatingGame ? "Creating…" : opponentType === "bot" ? "Create bot game" : "Create waiting game"}
