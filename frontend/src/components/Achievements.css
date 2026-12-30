@@ -242,9 +242,9 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px 67px);
 }
 .ach-step { border-top: 1px solid var(--border); position: relative; }
-.ach-step button.ach-columns { border: 0; background: transparent; min-height: 66px; }
+.ach-step button.ach-columns { border: 0; border-radius: 0; background: transparent; min-height: 66px; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }
-.ach-step[data-current="true"] > button.ach-columns {
+.ach-step[data-current="true"] > :is(button.ach-columns, .ach-earned-time) {
   background: color-mix(in srgb, #ff813e 10%, transparent);
   box-shadow: inset 3px 0 #ea581f;
 }

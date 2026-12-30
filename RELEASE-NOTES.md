@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.18 — Full achievement row selection
+
+The red tint and stripe fill the selected level all the way to the divider. Hovering darkens only the line with the level, player count and rarity.
+
 ## 1.7.17 — Achievement level highlight
 
 The selected level’s background and left accent now stop above the earned date and time, including when you hover or expand the level.

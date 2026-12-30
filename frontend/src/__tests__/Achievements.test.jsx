@@ -58,15 +58,6 @@ it("shows profile rarity without a divider below the achievement description", (
   for (const rule of rules) expect(rule).not.toMatch(/\bborder(?:-top)?\s*:/)
 })
 
-it("keeps the highlight on the level button and places the earned time below it", () => {
-  const selection = styles.match(/\.ach-step\[data-current="true"\][^{]*\{[^}]+\}/g)
-  expect(selection).not.toBeNull()
-  for (const rule of selection) expect(rule).toContain('> button.ach-columns')
-  const timestamp = styles.match(/\.ach-earned-time\s*\{([^}]+)\}/)[1]
-  expect(timestamp).toContain("padding: .5rem")
-  expect(timestamp).not.toMatch(/margin[^:]*:\s*-/)
-})
-
 it("leaves room for long level numbers and the native stepper on narrow screens", () => {
   expect(styles).toContain("html:has(.ach-controls) { scroll-behavior: auto; }")
   const phone = styles.split("@media (max-width: 570px)")[1]
@@ -200,6 +191,27 @@ function respond(url, highest = 38) {
   }))
   return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
 }
+
+it("fills the selected row through the earned time and stops before the player list", async () => {
+  fetch.mockImplementation(url => respond(url))
+  render(<style>{styles}</style>)
+  mount("/achievements/old-friends?username=Alice&level=1")
+  const button = (await screen.findByText("Level 1", { selector: "button span" })).closest("button")
+  fireEvent.click(button)
+  await screen.findByText("Alice")
+
+  const row = button.closest(".ach-step")
+  const level = getComputedStyle(button)
+  const stamp = getComputedStyle(row.querySelector(".ach-earned-time"))
+  expect(level.borderRadius).toBe("0")
+  expect(level.boxShadow).toContain("inset")
+  expect(stamp.boxShadow).toBe(level.boxShadow)
+  expect(stamp.backgroundColor).toBe(level.backgroundColor)
+  expect(stamp.paddingTop).toBe("0.5rem")
+  expect(stamp.paddingBottom).toBe("0.75rem")
+  expect(getComputedStyle(row.querySelector(".ach-players")).backgroundColor).not.toBe(level.backgroundColor)
+  expect(getComputedStyle(row.nextElementSibling.querySelector(".ach-earned-time")).boxShadow).not.toBe(level.boxShadow)
+})
 
 it("shows the entire ladder in order, keeps dates and rarity, and pages only the earners", async () => {
   fetch.mockImplementation(url => respond(url))
