@@ -267,6 +267,9 @@
 }
 .ach-step span[data-earned="true"]::before { content: "✓"; background: var(--accent); color: var(--on-accent); }
 .ach-earned-time { padding: .5rem 0 .75rem 3rem; }
+.ach-step a:has(> time) { display: inline-flex; align-items: center; min-height: 24px; color: var(--muted); }
+.ach-step a > time.timestamp { color: inherit; white-space: nowrap; text-decoration: underline; }
+.ach-step a:hover > time.timestamp { color: var(--text); }
 .ach-players { padding: 1rem 1.2rem 1rem 3rem; }
 .ach-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ach-groups section:first-child { padding-right: 1.25rem; }
