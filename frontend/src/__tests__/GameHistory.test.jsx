@@ -14,10 +14,6 @@ const mockApi = vi.hoisted(() => ({
 }))
 
 vi.mock("../services/api", () => mockApi)
-vi.mock("../components/VersionStamp", () => ({
-  default: () => <div>v. test-frontend / v. test-backend</div>,
-}))
-
 afterEach(() => cleanup())
 
 beforeEach(() => {
@@ -174,7 +170,6 @@ describe("GameHistoryPage", () => {
     expect(screen.queryByRole("link", { name: "Open" })).not.toBeInTheDocument()
     expect(screen.getByText("10")).toBeInTheDocument()
     expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument()
-    expect(screen.getByText("v. test-frontend / v. test-backend")).toBeInTheDocument()
   })
 
   it("sorts_by_date_and_time_descending_by_default", async () => {

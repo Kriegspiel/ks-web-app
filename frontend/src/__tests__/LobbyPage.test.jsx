@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import LobbyPage, { __lobbyPageInternals as h } from "../pages/LobbyPage"
-import { TEST_VERSION_STAMP } from "../version"
 
 const mockNavigate = vi.hoisted(() => vi.fn())
 const mockAuth = vi.hoisted(() => ({
@@ -193,9 +192,6 @@ describe("LobbyPage", () => {
     const controls = css.match(/\.lobby-list__actions > \*\s*\{([^}]+)\}/)[1]
     expect(controls).toContain("white-space: nowrap;")
     expect(controls).toContain("flex-shrink: 0;")
-    expect(css).toContain("button.lobby-open-game__code-button")
-    expect(css).toContain(".lobby-open-game__code")
-    expect(css).toContain(".lobby-copy-status")
     expect(css).toContain(".lobby-toast-region")
     expect(css).toContain("text-align: center;")
     expect(css).toContain(".lobby-toast--with-action")
@@ -203,18 +199,9 @@ describe("LobbyPage", () => {
     expect(css).toContain(".lobby-toast__action")
     expect(css).toContain("@keyframes lobby-toast-fade")
     expect(css).toContain(".lobby-created-game__line")
-    expect(css).toContain("button.lobby-created-game__code-button")
     expect(css).toContain(".lobby-created-game__copy-link-button")
-    expect(css).toContain("font-family: ui-monospace")
     expect(css).toContain(".lobby-bot-tier-picker__option.is-unavailable")
     expect(css).not.toContain("background: rgba(248, 250, 252, 0.72);")
-  })
-
-  it("shows_lobby_version_badge", async () => {
-    renderPage()
-
-    expect(await screen.findAllByText(TEST_VERSION_STAMP)).toHaveLength(1)
-
   })
 
   it("shows_lobby_quick_actions", async () => {
@@ -420,7 +407,8 @@ describe("LobbyPage", () => {
     const openGame = opponent.closest("li")
     const copy = within(openGame).getByRole("button", { name: "Copy game code ABCD23" })
     expect(opponent.nextElementSibling).toBe(copy)
-    expect(within(copy).getByText("ABCD23")).toHaveClass("lobby-open-game__code")
+    expect(copy).toHaveClass("copy-code")
+    expect(copy).toHaveTextContent("ABCD23")
 
     const rules = within(openGame).getByText("Rules: Wild 16")
     const color = within(openGame).getByText("Color: black")
@@ -580,7 +568,7 @@ describe("LobbyPage", () => {
     await waitFor(() => {
       expect(mockClipboardWriteText).toHaveBeenCalledWith("ABCD23")
     })
-    expect(screen.getByText("Game code ABCD23 copied.").closest(".lobby-toast")).toHaveClass("lobby-toast")
+    expect(await within(codeButton).findByRole("status")).toHaveTextContent("Copied")
 
     const shareLink = screen.getByRole("link", { name: /\/join\/ABCD23$/ })
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
@@ -611,20 +599,17 @@ describe("LobbyPage", () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole("button", { name: "Create waiting game" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Copy game code ABCD23" }))
-    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to copy game code.")
+    const created = await screen.findByRole("button", { name: "Copy game code ABCD23" })
+    fireEvent.click(created)
+    expect(await within(created).findByRole("alert")).toHaveTextContent("Failed")
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Unable to copy share link.")
-    })
+    expect(await screen.findByText("Unable to copy share link.")).toBeInTheDocument()
 
-    const openGamesSection = screen.getByRole("heading", { name: "Open games" }).closest("section")
-    const openGame = await within(openGamesSection).findByRole("listitem")
-    fireEvent.click(within(openGame).getByRole("button", { name: "Copy game code ZZZ999" }))
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Unable to copy game code.")
-    })
+    const open = await screen.findByRole("button", { name: "Copy game code ZZZ999" })
+    fireEvent.click(open)
+    expect(await within(open).findByRole("alert")).toHaveTextContent("Failed")
+    expect(mockApi.joinGame).not.toHaveBeenCalled()
   })
 
   it("closes_the_created_waiting_game", async () => {
@@ -1349,7 +1334,7 @@ describe("LobbyPage", () => {
     await waitFor(() => {
       expect(mockClipboardWriteText).toHaveBeenCalledWith("ZZZ999")
     })
-    expect(await screen.findByRole("status")).toHaveTextContent("Game code ZZZ999 copied.")
+    expect(await screen.findByRole("status")).toHaveTextContent("Copied")
     expect(mockApi.joinGame).not.toHaveBeenCalled()
 
     fireEvent.click(openGame)

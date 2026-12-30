@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router"
+import CopyCode from "./CopyCode"
 import { formatRuleVariant } from "../utils/rules"
 import TutorIconButton, { TutorIcon } from "./TutorIconButton"
 
@@ -50,11 +51,13 @@ export default function TutorSidebar({ sessions, sessionId, gameCode, history, h
     <section className="coach-history" aria-labelledby={`${id}-games`}>
       <h2 id={`${id}-games`}>Your games <small>{history.total}</small></h2>
       <div className="coach-games" role="region" aria-label="Completed game list" tabIndex={0}>
-        {history.games.map((game) => <Link className="coach-game" key={game.game_code} to={`/game/${game.game_code}/review/tutor`} onClick={() => { if (!wide) setOpen(false) }} aria-current={game.game_code === gameCode ? "page" : undefined}>
-          <span className="coach-game-top"><strong>vs. {game.opponent || "Unknown opponent"}</strong><span className="coach-game-outcome">{gameOutcome(game)}</span></span>
-          <small>{formatRuleVariant(game.variant)} · {game.completed_moves} moves as {game.color}</small>
-          <span className="coach-game-code">{game.game_code}</span>
-        </Link>)}
+        {history.games.map((game) => <div className="coach-game" key={game.game_code}>
+          <Link to={`/game/${game.game_code}/review/tutor`} onClick={() => { if (!wide) setOpen(false) }} aria-current={game.game_code === gameCode ? "page" : undefined}>
+            <span className="coach-game-top"><strong>vs. {game.opponent || "Unknown opponent"}</strong><span className="coach-game-outcome">{gameOutcome(game)}</span></span>
+            <small>{formatRuleVariant(game.variant)} · {game.completed_moves} moves as {game.color}</small>
+          </Link>
+          <CopyCode code={game.game_code} />
+        </div>)}
         {history.next_offset != null ? <button disabled={historyLoading} onClick={onLoadMore}>{historyLoading ? "Loading games…" : "Load more games"}</button> : null}
       </div>
     </section>

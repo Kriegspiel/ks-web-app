@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router"
 import AppHeader from "./components/AppHeader"
 import AppFooter from "./components/AppFooter"
+import VersionStamp from "./components/VersionStamp"
 import AttributionCapture from "./components/AttributionCapture"
 import { AuthProvider } from "./context/AuthContext"
 import { ThemeProvider } from "./context/ThemeContext"
@@ -42,6 +43,7 @@ function AppLayout() {
     <div className="app-layout">
       <AppHeader />
       <Outlet />
+      <VersionStamp />
       <AppFooter />
     </div>
   )

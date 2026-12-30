@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.7 — Copy game and tournament codes anywhere
+
+Click a game or tournament code to copy it. The same button and confirmation appear throughout the app. Arena countdowns show days, hours, minutes and seconds, and a short list explains how to play. Every page shows the app and backend versions above the footer.
+
 ## 1.7.6 — Player profiles in Public games
 
 Both names in a public game link to the players’ profiles. Bot names include “(bot)”, just as they do in Open games. Watch still opens the spectator view.

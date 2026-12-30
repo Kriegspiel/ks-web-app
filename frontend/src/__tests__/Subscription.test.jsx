@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import SubscriptionPage, { __subscriptionPageInternals as h } from "../pages/Subscription"
-import { TEST_VERSION_STAMP } from "../version"
 import { loadStripe } from "@stripe/stripe-js/pure"
 
 const mockAuth = vi.hoisted(() => ({
@@ -475,7 +474,6 @@ describe("SubscriptionPage", () => {
       "mailto:any@kriegspiel.org",
     )
     expect(screen.getByRole("link", { name: "X.com (@kriegspiel_org)" })).toHaveAttribute("href", "https://x.com/kriegspiel_org")
-    expect(screen.getByText(TEST_VERSION_STAMP)).toBeInTheDocument()
     expect(screen.queryByRole("rowheader", { name: "Public player profile" })).not.toBeInTheDocument()
     expect(screen.queryByRole("rowheader", { name: "Leaderboard eligibility" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Choose Tier/i })).not.toBeInTheDocument()

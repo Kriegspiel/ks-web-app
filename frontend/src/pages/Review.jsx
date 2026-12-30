@@ -4,10 +4,10 @@ import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import ChessBoard from "../components/ChessBoard.jsx"
 import { PIECE_ASSETS } from "../components/chessboard"
 import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, overlaysForPlyGroup, pieceAtFenSquare } from "../utils/replayOverlays"
-import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { getGameReview } from "../services/api"
 import { formatRuleVariant } from "../utils/rules"
@@ -1087,7 +1087,7 @@ export default function ReviewPage() {
             <article className="review-page__stats-card review-page__stats-card--meta">
               <h3>Game details</h3>
               <ul className="review-page__rating-list">
-                <li><span>Game code</span><strong>{game?.game_code ?? gameRef}</strong></li>
+                <li><span>Game code</span><CopyCode code={game?.game_code ?? gameRef} /></li>
                 <li><span>Rules</span><strong>{formatRuleVariant(game?.rule_variant)}</strong></li>
                 <li><span>Result</span><strong>{formatResult(result)}</strong></li>
                 <li><span>Started</span><strong>{startedAt}</strong></li>
@@ -1098,7 +1098,6 @@ export default function ReviewPage() {
           </div>
         </section>
       ) : null}
-      <VersionStamp />
     </main>
   )
 }

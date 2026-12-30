@@ -1,15 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import { useAuth } from "../hooks/useAuth"
 import { getBots } from "../services/api"
 import { arenaEntry, tournamentRequest } from "../services/tournaments"
 import { formatUtcDateTime } from "../utils/dateTime"
 import { formatRuleVariant } from "../utils/rules"
-import { formatClock } from "./gameClock"
 import TournamentForm from "./TournamentForm"
 
 const eligibility = { humans: "Humans only", mixed: "Humans and bots", bots: "Bots only" }
 const outcomes = { white: "1–0", black: "0–1", draw: "½–½", canceled: "Canceled", forfeit: "White +1 by forfeit" }
+
+function formatArenaCountdown(target, now) {
+  const seconds = Math.max(0, Math.ceil((Date.parse(target) - Date.parse(now)) / 1000))
+  if (!Number.isFinite(seconds)) return "--:--:--"
+  const days = Math.floor(seconds / 86400)
+  const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, "0")).join(":")
+  return days ? `${days} ${days === 1 ? "day" : "days"} ${clock}` : clock
+}
 
 function Standings({ rows, pending, final }) {
   return <>
@@ -164,13 +173,17 @@ function EventView({ code, token, returned, originalId }) {
     {!event && !error && <p>Loading tournament…</p>}
     {event && <>
       <header className="arena-header">
-        <div><span className={"event-phase " + phase}>{phase}</span> <code>{code}</code>
+        <div>
+          <div className="event-title">
+            <span className={"event-phase " + phase}>{phase}</span>
+            <CopyCode code={code} kind="tournament" />
+          </div>
           <h1>{event.name}</h1>
           <p>Hosted by {event.organizer} · {event.private ? "Private" : "Public"} · {eligibility[event.participants]}</p>
           <strong>{formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · Rated</strong>
         </div>
         {(live || upcoming) && <div className="arena-countdown">{upcoming ? "Starts in" : "Matchmaking ends in"}
-          <strong>{formatClock(Math.ceil((Date.parse(upcoming ? event.start : event.end) - Date.parse(event.now)) / 1000))}</strong>
+          <strong>{formatArenaCountdown(upcoming ? event.start : event.end, event.now)}</strong>
         </div>}
       </header>
       <div className="arena-times"><span>Starts {formatUtcDateTime(event.start)}</span><span>Ends {formatUtcDateTime(event.end)}</span></div>
@@ -190,14 +203,18 @@ function EventView({ code, token, returned, originalId }) {
         <section><Standings rows={event.standings} pending={event.pending} final={finished} /></section>
         <Boards event={event} />
       </div>}
-      <section className="arena-rules"><h2>Arena rules</h2>
-        <p>Join or leave during live play. Complete one game to qualify. Wins earn 1 point and draws earn ½.
-          Ties go to more wins, then fewer losses. Remaining ties share a rank.</p>
-        <p>W–D–L shows wins, draws and losses. F shows points from forfeits.</p>
-        <p>Gold requires two qualifiers, silver three and bronze four. Bots and humans compete equally.</p>
-        <p>Both players have 60 seconds for their first move while their clocks run. A missed White opening cancels the pairing.
-          If Black misses, White earns one Arena point. Neither result counts as a game. Three misses end your play in this Arena.</p>
-        <p>Repeat opponents switch colors. Consecutive rematches wait one minute. Games started before closing may finish.</p>
+      <section className="arena-rules">
+        <h2>Arena rules</h2>
+        <p>Play just like you would in a regular game. Join in and have fun! Here’s how the Arena works:</p>
+        <ul>
+          <li>Join or leave any time while the Arena is live. Finish at least one game to qualify for the final standings.</li>
+          <li>Earn 1 point for a win and ½ point for a draw.</li>
+          <li>You each have 60 seconds to make your first move. Your game clock runs during that time.</li>
+          <li>If White misses the deadline, the game is canceled. If Black misses it, White gets 1 Arena point. Neither counts as a completed game.</li>
+          <li>Miss three first moves and you’ll sit out the rest of this Arena. You keep your points.</li>
+          <li>When you play the same opponent again, you switch colors. There’s a one-minute wait for a back-to-back rematch.</li>
+          <li>If you’re already paired when the Arena ends, you can finish your game.</li>
+        </ul>
       </section>
     </>}
   </main>

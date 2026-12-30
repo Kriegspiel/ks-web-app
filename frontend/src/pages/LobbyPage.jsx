@@ -4,6 +4,7 @@ import { PublicGames } from "../components/Spectators"
 import LobbyPlayerLink from "../components/LobbyPlayerLink"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
+import CopyCode from "../components/CopyCode"
 import {
   botAvailableForViewer,
   botPickerLimitLabel,
@@ -19,7 +20,6 @@ import {
   viewerBotAccessTier,
 } from "../botCatalog"
 import TierBadge from "../components/TierBadge"
-import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { createGame, deleteWaitingGame, getBots, getGame, getLobbyStats, getMyActiveGames, getOpenGames, joinGame } from "../services/api"
 import { DEFAULT_BOT_RULE_VARIANTS, RULESET_OPTIONS, formatRuleVariant } from "../utils/rules"
@@ -357,18 +357,6 @@ function isBotTierJoinError(error) {
   const message = String(error?.message || "").trim().toLowerCase()
   return code === "BOT_TIER_REQUIRED" || code === "LLM_BOT_TIER_REQUIRED" || message.includes("current tier does not include this bot")
 }
-
-async function writeClipboardText(text) {
-  /* v8 ignore next 4 -- @preserve browsers without Clipboard API are covered by the defensive fallback below. */
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
-    return
-  }
-
-  /* v8 ignore start -- @preserve browsers without Clipboard API surface a defensive copy error path. */
-  throw new Error("Clipboard API is not available.")
-}
-/* v8 ignore stop -- @preserve */
 
 function getActiveGame(games) {
   return games.find((game) => ACTIVE_STATES.has(String(game?.state ?? "").toLowerCase())) ?? null
@@ -737,37 +725,6 @@ export default function LobbyPage() {
     handleJoinOpenGame(game.game_code)
   }
 
-  async function handleCopyOpenGameCode(event, gameCode) {
-    event.stopPropagation()
-    const code = String(gameCode || "").trim().toUpperCase()
-    /* v8 ignore next 3 -- @preserve rendered open-game copy buttons always include a code, id, or visible fallback. */
-    if (!code) {
-      return
-    }
-
-    try {
-      await writeClipboardText(code)
-      showLobbyToast("success", `Game code ${code} copied.`)
-    } catch {
-      showLobbyToast("danger", "Unable to copy game code.")
-    }
-  }
-
-  async function handleCopyCreatedGameCode(gameCode) {
-    const code = String(gameCode || "").trim().toUpperCase()
-    /* v8 ignore next 3 -- @preserve the created waiting-game card only renders copy controls for a concrete code. */
-    if (!code) {
-      return
-    }
-
-    try {
-      await writeClipboardText(code)
-      showLobbyToast("success", `Game code ${code} copied.`)
-    } catch {
-      showLobbyToast("danger", "Unable to copy game code.")
-    }
-  }
-
   async function handleCopyCreatedGameLink() {
     /* v8 ignore next 3 -- @preserve shareJoinUrl is derived from the rendered created waiting-game code. */
     if (!shareJoinUrl) {
@@ -775,7 +732,7 @@ export default function LobbyPage() {
     }
 
     try {
-      await writeClipboardText(shareJoinUrl)
+      await navigator.clipboard.writeText(shareJoinUrl)
       showLobbyToast("success", "Share link copied.")
     } catch {
       showLobbyToast("danger", "Unable to copy share link.")
@@ -917,24 +874,19 @@ export default function LobbyPage() {
 
           {createResult && createResult.state === "waiting" ? (
             <div className="lobby-created-game" role="status" aria-live="polite">
-              <p className="lobby-created-game__line">
-                <strong>Join code:</strong>
-                <button
-                  type="button"
-                  className="lobby-created-game__code-button"
-                  onClick={() => handleCopyCreatedGameCode(createResult.game_code)}
-                  aria-label={`Copy game code ${createResult.game_code}`}
-                >
-                  <code className="lobby-created-game__code">{createResult.game_code}</code>
-                </button>
-              </p>
-              <p className="lobby-created-game__line lobby-created-game__share-line">
-                <strong>Share link:</strong>
-                <a href={shareJoinUrl}>{shareJoinUrl}</a>
-                <button type="button" className="lobby-created-game__copy-link-button" onClick={handleCopyCreatedGameLink}>
-                  Copy link
-                </button>
-              </p>
+              {createResult.game_code && <>
+                <p className="lobby-created-game__line">
+                  <strong>Join code:</strong>
+                  <CopyCode code={createResult.game_code} />
+                </p>
+                <p className="lobby-created-game__line lobby-created-game__share-line">
+                  <strong>Share link:</strong>
+                  <a href={shareJoinUrl}>{shareJoinUrl}</a>
+                  <button type="button" className="lobby-created-game__copy-link-button" onClick={handleCopyCreatedGameLink}>
+                    Copy link
+                  </button>
+                </p>
+              </>}
               <p><strong>State:</strong> {waitingGameId ? "Waiting for opponent…" : createResult.state}</p>
               <button
                 type="button"
@@ -962,7 +914,6 @@ export default function LobbyPage() {
             <ul className={`lobby-list lobby-open-games-list${sortedOpenGames.length >= 5 ? " lobby-open-games-list--scrollable" : ""}`}>
               {sortedOpenGames.map((game, index) => {
                 const ownOpenGame = isOwnOpenGame(game, user?.username)
-                const gameCode = game.game_code ?? game.game_id ?? "Unknown code"
                 return (
                   <li
                     key={game.game_code ?? game.game_id ?? `open-game-${index}`}
@@ -971,18 +922,7 @@ export default function LobbyPage() {
                   >
                     <div className="lobby-open-game__opponent">
                       <LobbyPlayerLink username={game.created_by} role={game.created_by_role} botUsernames={botUsernames} />
-                      <button
-                        type="button"
-                        className="lobby-open-game__code-button"
-                        onClick={(event) => handleCopyOpenGameCode(event, gameCode)}
-                        aria-label={`Copy game code ${gameCode}`}
-                      >
-                        <code className="lobby-open-game__code">{gameCode}</code>
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                          <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
-                          <path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" />
-                        </svg>
-                      </button>
+                      {game.game_code ? <CopyCode code={game.game_code} /> : (game.game_id ?? "Unknown code")}
                     </div>
                     <div className="lobby-open-game__details">
                       <div className="lobby-open-game__rules">
@@ -1063,8 +1003,6 @@ export default function LobbyPage() {
           </div>
         </div>
       </section>
-
-      <VersionStamp className="lobby-page__footer-version" />
     </main>
   )
 }

@@ -3,9 +3,9 @@ import { formatUtcDateTime as timestamp } from "../utils/dateTime"
 import { SpectatorControls } from "../components/Spectators"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import ChessBoard from "../components/ChessBoard.jsx"
 import PromotionModal from "../components/PromotionModal"
-import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import usePhantoms, { occupiedSquaresFromFen } from "../hooks/usePhantoms"
 import { announcementSoundCategories, createGameSoundPlayer } from "../gameSounds"
@@ -48,18 +48,6 @@ function gameRequestErrorMessage(error, fallback) {
   }
   return error?.message ?? fallback
 }
-
-async function writeClipboardText(text) {
-  /* v8 ignore next 4 -- @preserve browsers without Clipboard API are covered by the defensive fallback below. */
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
-    return
-  }
-
-  /* v8 ignore start -- @preserve browsers without Clipboard API surface a defensive copy error path. */
-  throw new Error("Clipboard API is not available.")
-}
-/* v8 ignore stop -- @preserve */
 
 const PHANTOM_MENU_WIDTH = 164
 const PHANTOM_MENU_GAP = 6
@@ -2066,7 +2054,6 @@ export default function GamePage() {
   const [isMobileRefereeLog, setIsMobileRefereeLog] = useState(() => isMobileGameViewport())
   const [refereeLogDrawerOpen, setRefereeLogDrawerOpen] = useState(false)
   const [openRefereeLogTurnKey, setOpenRefereeLogTurnKey] = useState("")
-  const [gameCodeCopyStatus, setGameCodeCopyStatus] = useState("")
   const [soundsMuted, setSoundsMuted] = useState(() => {
     if (typeof window === "undefined") {
       return false
@@ -2278,7 +2265,6 @@ export default function GamePage() {
     suppressContextMenuRef.current = false
     refereeLogSticksToBottomRef.current = true
     lastScrollEntryKeysRef.current = []
-    setGameCodeCopyStatus("")
 
     const nowMs = Date.now()
     clockSnapshotAtMsRef.current = nowMs
@@ -3733,20 +3719,6 @@ export default function GamePage() {
     }
   }
 
-  async function handleCopyGameCode() {
-    const code = String(gameMeta?.game_code ?? gameRef).trim().toUpperCase()
-    if (!code) {
-      return
-    }
-
-    try {
-      await writeClipboardText(code)
-      setGameCodeCopyStatus(`Game code ${code} copied.`)
-    } catch {
-      setGameCodeCopyStatus("Unable to copy game code.")
-    }
-  }
-
   function handleMenuChoosePiece(piece) {
     if (!phantomsEnabled || !phantomMenu?.square) {
       return
@@ -3783,6 +3755,7 @@ export default function GamePage() {
         : isCompleted
           ? completedSummary
           : ""
+  const displayGameCode = gameMeta?.game_code ?? gameCode ?? gameRef
   const currentMessageText = transientGameMessage || currentMessageAccessibleText || "No referee responses yet."
 
   return (
@@ -3820,7 +3793,7 @@ export default function GamePage() {
                 <div><span>Finished</span><strong>{completedFinishedAt}</strong></div>
                 <div><span>Duration</span><strong>{completedDuration}</strong></div>
                 <div><span>Rules</span><strong>{formatRuleVariant(gameMeta?.rule_variant)}</strong></div>
-                <div><span>Game code</span><strong>{gameMeta?.game_code ?? gameRef}</strong></div>
+                <div><span>Game code</span><CopyCode code={displayGameCode} /></div>
               </div>
 
               <div className="game-complete-summary__ratings">
@@ -4076,16 +4049,8 @@ export default function GamePage() {
                 <ul className="game-status-card__list">
                   <li className="game-status-card__copy-row">
                     <strong>Game code:</strong>
-                    <button
-                      type="button"
-                      className="game-status-card__code-button"
-                      onClick={handleCopyGameCode}
-                      aria-label={`Copy game code ${gameMeta?.game_code ?? gameRef}`}
-                    >
-                      <code className="game-status-card__code">{gameMeta?.game_code ?? gameRef}</code>
-                    </button>
+                    <CopyCode code={displayGameCode} />
                   </li>
-                  {gameCodeCopyStatus ? <li className="game-status-card__copy-status" role="status">{gameCodeCopyStatus}</li> : null}
                   <li><strong>State:</strong> {gameState.state}</li>
                   <li><strong>Rules:</strong> {formatRuleVariant(gameMeta?.rule_variant)}</li>
                 </ul>
@@ -4196,7 +4161,6 @@ export default function GamePage() {
           {gameState.state === "active" && !isCompleted && (
             <SpectatorControls key={gameRef} gameCode={gameRef} color={gameState.your_color} />
           )}
-          <VersionStamp />
         </>
       ) : null}
     </main>

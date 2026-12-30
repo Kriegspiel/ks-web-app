@@ -6,7 +6,6 @@ import BotAuthorNote from "../components/BotAuthorNote"
 import ProfileSections from "../components/ProfileSections"
 import { ELO_TRACKS } from "../components/eloChartConstants"
 import TierBadge from "../components/TierBadge"
-import VersionStamp from "../components/VersionStamp"
 import { botAvailableForViewer, botReasoningLevel, isInactiveBot, subscriptionPathForTierCode, viewerBotAccessTier } from "../botCatalog"
 import { useAuth } from "../hooks/useAuth"
 import { createGame, getBots, userApi } from "../services/api"
@@ -1149,7 +1148,6 @@ export default function ProfilePage() {
         </section>
       </ProfileSections>
 
-      <VersionStamp />
     </main>
   )
 }
