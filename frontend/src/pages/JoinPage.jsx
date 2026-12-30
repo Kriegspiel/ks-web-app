@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import { joinGame } from "../services/api"
 
 function formatJoinError(error) {
@@ -72,7 +73,7 @@ export default function JoinPage() {
     <main className="page-shell" aria-live="polite">
       <h1>Join game</h1>
       {joining ? (
-        <p>Joining game <code>{gameCode.toUpperCase()}</code>…</p>
+        <p>Joining game <CopyCode code={gameCode} />…</p>
       ) : (
         <>
           <p className="auth-error" role="alert">{errorMessage}</p>

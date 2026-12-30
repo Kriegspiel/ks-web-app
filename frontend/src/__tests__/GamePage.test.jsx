@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import GamePage from "../pages/GamePage"
-import { TEST_VERSION_STAMP } from "../version"
 
 const mockNavigate = vi.hoisted(() => vi.fn())
 const mockParams = vi.hoisted(() => ({ gameId: "g-123" }))
@@ -130,12 +129,12 @@ afterEach(() => {
 })
 
 describe("GamePage", () => {
-  it("places spectator controls after the game actions and before the version stamp", async () => {
+  it("ends the game page with spectator controls after the game actions", async () => {
     const { container } = render(<GamePage />)
     const actions = await screen.findByRole("heading", { name: "Actions" })
     const controls = container.querySelector("details.spectator-controls")
     expect(actions.compareDocumentPosition(controls)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(container.querySelector(".page-version").previousElementSibling).toBe(controls)
+    expect(controls.nextElementSibling).toBeNull()
   })
 
   it("renders the committed board while a pending action is being recovered", async () => {
@@ -309,7 +308,7 @@ describe("GamePage", () => {
     await waitFor(() => {
       expect(mockClipboardWriteText).toHaveBeenCalledWith("ABC123")
     })
-    expect(await screen.findByRole("status")).toHaveTextContent("Game code ABC123 copied.")
+    expect(await screen.findByRole("status")).toHaveTextContent("Copied")
   })
 
   it("shows_waiting_message_in_the_current_message_box", async () => {
@@ -418,7 +417,6 @@ describe("GamePage", () => {
     render(<GamePage />)
 
     await screen.findByText(/Game code:/i)
-    expect(screen.getByText(TEST_VERSION_STAMP)).toBeInTheDocument()
     expect(mockApi.getGameState).toHaveBeenCalledTimes(1)
 
     await sleep(650)
@@ -1663,6 +1661,11 @@ describe("GamePage", () => {
     expect(within(summary).getByText("White wins by checkmate")).toBeInTheDocument()
     expect(within(summary).getByText(/^2026-04-05 12:03:12 UTC · /)).toBeInTheDocument()
     expect(within(summary).getByText("3m 12s")).toBeInTheDocument()
+    const code = within(summary).getByRole("button", { name: "Copy game code ABC123" })
+    expect(code).toHaveClass("copy-code")
+    fireEvent.click(code)
+    expect(await within(code).findByRole("status")).toHaveTextContent("Copied")
+    expect(mockClipboardWriteText).toHaveBeenCalledWith("ABC123")
     expect(within(summary).getByRole("link", { name: "notifil" })).toHaveAttribute("href", "/user/notifil")
     expect(within(summary).getByRole("link", { name: "llm_haiku (bot)" })).toHaveAttribute("href", "/user/llm_haiku")
     expect(within(summary).getByText("1500 → 1516 (+16)")).toBeInTheDocument()

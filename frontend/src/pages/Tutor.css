@@ -1,4 +1,4 @@
-.coach-page { max-width: var(--page-width); margin-inline: auto; padding-bottom: 3rem; }
+.coach-page { max-width: var(--page-width); margin-inline: auto; }
 .coach-heading { display: flex; justify-content: space-between; align-items: start; gap: 2rem; margin-bottom: 1.5rem; }
 .coach-heading h1 { margin: .3rem 0; }
 .coach-eyebrow { text-transform: uppercase; font-size: .75rem; font-weight: 750; letter-spacing: .12em; color: var(--muted-soft); }
@@ -46,8 +46,8 @@
 .coach-game-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .4rem; }
 .coach-game-top strong { overflow-wrap: anywhere; font-size: .8rem; }
 .coach-game-outcome { font-size: .65rem; font-weight: 700; }
-.coach-game-code { display: block; margin-top: .15rem; font-size: .6rem; opacity: .65; letter-spacing: .04em; }
-.coach-game[aria-current=page] { border-color: var(--accent); background: var(--accent-soft); }
+.coach-game > a { display: block; }
+.coach-game:has(> a[aria-current=page]) { border-color: var(--accent); background: var(--accent-soft); }
 .coach-page .coach-session, .coach-game { padding: .5rem; border: 1px solid transparent; border-radius: 2px; text-align: left; background: transparent; color: inherit; }
 .coach-page .coach-session:hover, .coach-game:hover { background: var(--accent-soft); }
 .coach-session.is-selected { border-color: var(--accent); background: var(--accent-soft); }

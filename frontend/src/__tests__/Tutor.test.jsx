@@ -53,7 +53,8 @@ it("loads_subscription_status_without_starting_inference_and_shows_empty_learnin
   expect(screen.getByRole("heading", { name: "Connect your ChatGPT plan" })).toBeInTheDocument()
   expect(screen.getByRole("button", { name: "Find a teaching moment" })).toBeDisabled()
   expect(screen.getByRole("heading", { name: "Your games 142" })).toBeInTheDocument()
-  expect(screen.getByRole("link", { name: /vs\. randobot Win Berkeley \+ Any · 25 moves as white ABC234/ })).toHaveAttribute("href", "/game/ABC234/review/tutor")
+  expect(screen.getByRole("link", { name: /vs\. randobot Win Berkeley \+ Any · 25 moves as white/ })).toHaveAttribute("href", "/game/ABC234/review/tutor")
+  expect(screen.getByRole("button", { name: "Copy game code ABC234" }).closest("a")).toBeNull()
   expect(screen.queryByText("A learning programme built from your games and your thinking.")).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole("tab", { name: "Progress & memory" }))
   expect(screen.getByText(/Your coach will propose a focused goal/)).toBeInTheDocument()
@@ -80,7 +81,8 @@ it("opens_game_context_and_requests_an_interactive_lesson", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Find a teaching moment" }))
   await waitFor(() => expect(api.createTutorSession).toHaveBeenCalledWith({ game_code: "ABC234" }))
   expect(api.sendTutorMessage.mock.calls[0][1].text).toContain("Study my game ABC234")
-  expect(screen.getByRole("heading", { name: "Discuss game ABC234" })).toBeInTheDocument()
+  const heading = screen.getByRole("heading", { name: /^Discuss game/ })
+  expect(within(heading).getByRole("button", { name: "Copy game code ABC234" })).toHaveClass("copy-code")
 })
 
 it("sends_with_command_enter_only_and_keeps_other_enter_combinations_and_ime_untouched", async () => {
@@ -448,7 +450,8 @@ it.each(["route", "session", "exercise"])("uses_the_%s_game_context_to_keep_conv
   mount(context === "route" ? "/game/ABC234/review/tutor?session=s1" : "/tutor?session=s1")
   const conversation = await screen.findByRole("region", { name: "Conversation with your tutor" })
   expect(await within(conversation).findByRole("link", { name: "attempt 53" })).toHaveTextContent("attempt 53")
-  expect(within(conversation).getByRole("link", { name: "BCD234 · attempt 4" })).toHaveTextContent("BCD234 · attempt 4")
+  expect(within(conversation).getByRole("link", { name: "BCD234 · attempt 4" })).toHaveTextContent("attempt 4")
+  expect(within(conversation).getByRole("button", { name: "Copy game code BCD234" })).toHaveClass("copy-code")
   expect(api.sendTutorMessage).not.toHaveBeenCalled()
 })
 

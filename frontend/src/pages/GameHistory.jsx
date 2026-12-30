@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
-import VersionStamp from "../components/VersionStamp"
 import { userApi } from "../services/api"
 import { formatUtcDateTime } from "../utils/dateTime"
 import { formatRuleVariant } from "../utils/rules"
@@ -922,7 +921,6 @@ export default function GameHistoryPage() {
           </div>
         </>
       ) : null}
-      <VersionStamp />
     </main>
   )
 }

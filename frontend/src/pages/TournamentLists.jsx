@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Link, Navigate, useParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import { useTournamentFeed } from "../services/tournaments"
 import { formatRuleVariant } from "../utils/rules"
 import { formatUtcDateTime } from "../utils/dateTime"
@@ -9,7 +10,10 @@ import "./Tournaments.css"
 export function EventRows({ events }) {
   return <ul className="event-list">{events.map(event =>
     <li key={event.id}>
-      <div><Link to={"/tournaments/" + event.code}>{event.name}</Link> <code>{event.code}</code></div>
+      <div className="event-title">
+        <Link to={"/tournaments/" + event.code}>{event.name}</Link>
+        <CopyCode code={event.code} kind="tournament" />
+      </div>
       <span className={"event-phase " + event.phase}>{event.phase}</span>
       <span className="wide">Arena · {formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · {event.entrants} entrants</span>
       <span className="wide">{event.phase === "live" ? "Ends " + formatUtcDateTime(event.end) : formatUtcDateTime(event.start)}</span>

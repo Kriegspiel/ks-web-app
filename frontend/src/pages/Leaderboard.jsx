@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useSearchParams } from "react-router"
-import VersionStamp from "../components/VersionStamp"
 import { userApi } from "../services/api"
 import "./Leaderboard.css"
 
@@ -703,7 +702,6 @@ export default function LeaderboardPage() {
             <span>Page {displayPagination.page} of {displayPagination.pages}</span>
             <button type="button" onClick={() => setPage(page + 1)} disabled={!canPageForward}>Next</button>
           </div>
-          <VersionStamp />
         </>
       ) : null}
     </main>

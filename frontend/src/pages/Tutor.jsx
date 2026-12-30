@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { useParams, useSearchParams } from "react-router"
+import CopyCode from "../components/CopyCode"
 import ChessBoard from "../components/ChessBoard"
 import TutorMessage, { AttemptReference } from "../components/TutorMessage"
-import VersionStamp from "../components/VersionStamp"
 import TutorHistory from "../components/TutorHistory"
 import TutorUsage from "../components/TutorUsage"
 import TutorSessionTitle from "../components/TutorSessionTitle"
@@ -18,7 +18,7 @@ function EvidenceText({ text }) {
   return String(text).split(/([2-9A-HJ-KM-NP-Z]{6}:\d+)/g).map((part, index) => {
     if (!/^[2-9A-HJ-KM-NP-Z]{6}:\d+$/.test(part)) return part
     const [code, ply] = part.split(":")
-    return <AttemptReference key={index} gameCode={code} attempt={Number(ply)}>{code} · attempt {ply}</AttemptReference>
+    return <AttemptReference key={index} gameCode={code} attempt={Number(ply)}>{`${code} · attempt ${ply}`}</AttemptReference>
   })
 }
 
@@ -157,7 +157,7 @@ export default function TutorPage() {
     } catch (failure) { setError(failure.message) } finally { setHistoryLoading(false) }
   }
 
-  if (!workspace) return <main className="page-shell coach-page"><h1>Your kriegspiel tutor</h1><p role={error ? "alert" : "status"}>{error || "Loading your coaching workspace…"}</p><VersionStamp /></main>
+  if (!workspace) return <main className="page-shell coach-page"><h1>Your kriegspiel tutor</h1><p role={error ? "alert" : "status"}>{error || "Loading your coaching workspace…"}</p></main>
 
   const goals = Object.values(workspace.learning.goals)
   const notes = Object.values(workspace.learning.notes)
@@ -213,7 +213,7 @@ export default function TutorPage() {
             ) : <div className="coach-board-empty"><span aria-hidden="true">♘</span><h2>Learn from a position that matters to you.</h2><p>Your coach can bring a moment from your games onto this board. Try a move, mark possibilities, or explain your plan.</p><button disabled={!connected || running || pending} onClick={() => send(gameCode ? `Study my game ${gameCode}. Find one useful teaching moment, ask about my thinking, and open an interactive exercise.` : "Look across my games and current learning plan. Choose one useful teaching moment and open an interactive exercise.")}>Find a teaching moment</button></div>}
           </section>
           <section className="coach-conversation" aria-label="Conversation with your tutor">
-            <h2>{gameCode ? `Discuss game ${gameCode}` : "Your coach"}</h2>
+            <h2>{gameCode ? <>Discuss game <CopyCode code={gameCode} /></> : "Your coach"}</h2>
             {!session?.messages.length ? <div className="coach-welcome"><p>Tell me what you want to work on, or let’s find a useful starting point in your games.</p><div className="coach-starters">{["I have five minutes. What should I practise?", "Review my progress across my games.", "Help me understand the rules I play."].map((text) => <button key={text} disabled={!connected || pending || running} onClick={() => send(text)}>{text}</button>)}</div></div> : null}
             <div className="coach-messages" aria-live="polite">{session?.messages.map((message, index) => <article className={`coach-message is-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Tutor"}</span><TutorMessage text={message.text} gameCode={conversationGameCode} /></article>)}</div>
             {session ? <p className="coach-activity" role="status">{session.activity}</p> : null}
@@ -229,7 +229,6 @@ export default function TutorPage() {
         <section><p className="coach-eyebrow">Practice over time</p><h2>Revisit & retain</h2><p>Independent attempts, hints, and later game evidence tell different parts of your progress story.</p>{practice.length ? practice.map((item) => <article className="coach-memory-card" key={item.exercise_id}><h3>{item.skill}</h3><p>{item.prompt}</p><p>{item.hint_count} hints · {item.events.filter((event) => ["move", "predict", "explain"].includes(event.action)).length} recorded attempts{item.revealed ? " · board revealed" : ""}</p><p>Revisit: {item.due_at.slice(0, 10)}</p><button onClick={() => { setExerciseOverride(item); setTab("coach") }}>Open practice</button></article>) : <p>Your saved exercises and revisit dates will appear here.</p>}</section>
       </div>}
       </TutorSidebar>
-      <VersionStamp />
     </main>
   )
 }

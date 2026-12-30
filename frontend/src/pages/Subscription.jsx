@@ -8,7 +8,6 @@ import {
   isCatalogHiddenBot,
 } from "../botCatalog"
 import TierBadge from "../components/TierBadge"
-import VersionStamp from "../components/VersionStamp"
 import { billingApi, getBots } from "../services/api"
 import { useAuth } from "../hooks/useAuth"
 import "./Subscription.css"
@@ -795,7 +794,6 @@ export default function SubscriptionPage() {
         </p>
       </section>
 
-      <VersionStamp />
     </main>
   )
 }

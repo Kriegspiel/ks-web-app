@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
+import CopyCode from "../components/CopyCode"
 import TechReportLoadTime from "../components/TechReportLoadTime"
-import VersionStamp from "../components/VersionStamp"
 import { techApi } from "../services/api"
 import { formatUtcDateTime } from "../utils/dateTime"
 import { formatRuleVariant } from "../utils/rules"
@@ -182,15 +182,12 @@ export default function UsersReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.last_games.map((game) => (
-                    <tr key={game.game_code ?? game.game_id}>
-	                      <td>
-	                        {/* v8 ignore start -- @preserve linked and unlinked id fallbacks are covered by table tests. */}
-	                        {game.review_path
-	                          ? <Link to={game.review_path}>{game.game_code ?? game.game_id}</Link>
-	                          : (game.game_code ?? game.game_id ?? "—")}
-	                        {/* v8 ignore stop -- @preserve */}
-	                      </td>
+                  {data.last_games.map((game, index) => (
+                    <tr key={game.game_code ?? game.game_id ?? index}>
+                      <td>
+                        {game.game_code ? <CopyCode code={game.game_code} /> : (game.game_id ?? "—")}
+                        {game.review_path && <Link to={game.review_path}>Review</Link>}
+                      </td>
                       <td>{formatRuleVariant(game.rule_variant)}</td>
                       <td><PlayerLink player={game.white} /></td>
                       <td><PlayerLink player={game.black} /></td>
@@ -202,7 +199,6 @@ export default function UsersReportPage() {
               </table>
             )}
           </section>
-          <VersionStamp />
         </>
       ) : null}
     </main>
