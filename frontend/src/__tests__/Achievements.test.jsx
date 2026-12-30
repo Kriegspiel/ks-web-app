@@ -58,6 +58,15 @@ it("shows profile rarity without a divider below the achievement description", (
   for (const rule of rules) expect(rule).not.toMatch(/\bborder(?:-top)?\s*:/)
 })
 
+it("keeps the highlight on the level button and places the earned time below it", () => {
+  const selection = styles.match(/\.ach-step\[data-current="true"\][^{]*\{[^}]+\}/g)
+  expect(selection).not.toBeNull()
+  for (const rule of selection) expect(rule).toContain('> button.ach-columns')
+  const timestamp = styles.match(/\.ach-earned-time\s*\{([^}]+)\}/)[1]
+  expect(timestamp).toContain("padding: .5rem")
+  expect(timestamp).not.toMatch(/margin[^:]*:\s*-/)
+})
+
 it("leaves room for long level numbers and the native stepper on narrow screens", () => {
   expect(styles).toContain("html:has(.ach-controls) { scroll-behavior: auto; }")
   const phone = styles.split("@media (max-width: 570px)")[1]
