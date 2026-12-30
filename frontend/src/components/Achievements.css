@@ -244,9 +244,12 @@ html:has(.ach-controls) { scroll-behavior: auto; }
 .ach-step { border-top: 1px solid var(--border); position: relative; }
 .ach-step button.ach-columns { border: 0; background: transparent; min-height: 66px; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }
-.ach-step[data-current="true"] {
+.ach-step[data-current="true"] > button.ach-columns {
   background: color-mix(in srgb, #ff813e 10%, transparent);
   box-shadow: inset 3px 0 #ea581f;
+}
+.ach-step[data-current="true"] > button.ach-columns:hover {
+  background: color-mix(in srgb, #ff813e 10%, var(--accent-soft));
 }
 .ach-step [data-earned]::before {
   content: "";
@@ -263,7 +266,7 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   font-size: .73rem;
 }
 .ach-step span[data-earned="true"]::before { content: "✓"; background: var(--accent); color: var(--on-accent); }
-.ach-earned-time { margin: -.6rem 0 .75rem 3rem; }
+.ach-earned-time { padding: .5rem 0 .75rem 3rem; }
 .ach-players { padding: .25rem 1rem 1rem 3rem; }
 .ach-players :is(.ach-earner, nav) { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
 .ach-earner { flex-wrap: wrap; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -304,7 +307,7 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   /* Reserve space for six digits and the native number controls. */
   .ach-controls { column-gap: .5rem; }
   .ach-controls input { width: calc(6ch + 1.5rem); padding-inline: .25rem; }
-  .ach-earned-time { margin-left: 2rem; }
+  .ach-earned-time { padding-left: 2rem; }
   .ach-players { padding: .45rem; font-size: .85rem; }
   .ach-players :is(.ach-earner, nav) { flex-wrap: wrap; }
 }

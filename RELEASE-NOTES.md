@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.17 — Achievement level highlight
+
+The selected level’s background and left accent now stop above the earned date and time, including when you hover or expand the level.
+
 ## 1.7.16 — Profile registration date
 
 “Member since” now shows just the UTC registration date, so every viewer sees the same day.
