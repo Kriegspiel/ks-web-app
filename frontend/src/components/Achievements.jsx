@@ -133,7 +133,7 @@ function Earners({ path }) {
     {!state.data.items.length && <p>No players have reached this level yet.</p>}
     {state.data.items.map(({ username, at }) => <div className="ach-earner" key={username}>
       <Link to={playerUrl(username)}><strong>{username}</strong></Link>
-      <Timestamp value={at} />
+      <Timestamp value={at} dateOnly />
     </div>)}
     {(page > 1 || state.data.more) && <nav aria-label="Players">
       <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous players</button>

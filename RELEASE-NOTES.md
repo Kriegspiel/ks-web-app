@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.20 — Achievement player dates
+
+Expand an achievement level to see the UTC date each player earned it. Hover over a date, focus it or tap it to see “UTC”. The level itself still shows both UTC and local times.
+
 ## 1.7.19 — Achievement highlight at different zoom levels
 
 The selected level now uses one continuous stripe, so there’s no fine line above the earned time at 125% display scaling.

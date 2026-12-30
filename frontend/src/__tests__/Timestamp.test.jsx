@@ -22,6 +22,26 @@ it("shows UTC above the viewer's city and exposes the full zone by hover, keyboa
   }
 })
 
+it("shows only the UTC day and explains it on hover, focus and tap", () => {
+  render(<>
+    <Timestamp value="2026-06-20T17:46:05-07:00" dateOnly zone="America/Los_Angeles" />
+    <Timestamp value="invalid" dateOnly />
+  </>)
+  const stamp = screen.getByText("2026-06-21")
+  stamp.getBoundingClientRect = () => ({ left: 240, top: 100, bottom: 118 })
+  expect(stamp).toHaveAttribute("datetime", "2026-06-21")
+  expect(stamp).toHaveTextContent(/^2026-06-21$/)
+  expect(screen.getByText("—")).toBeInTheDocument()
+  for (const show of [fireEvent.pointerEnter, fireEvent.focus, fireEvent.click]) {
+    show(stamp)
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/^UTC$/)
+    expect(screen.getByRole("tooltip")).toHaveStyle({ left: "184px", top: "94px" })
+    expect(stamp).toHaveAccessibleDescription("UTC")
+    fireEvent.keyDown(stamp, { key: "Escape" })
+    expect(screen.queryByRole("tooltip")).toBeNull()
+  }
+})
+
 it("preserves dates, keeps UTC when the zone is unknown and handles bad or missing data", () => {
   render(<>
     <Timestamp value="2026-04-05" zone="America/Los_Angeles" />
