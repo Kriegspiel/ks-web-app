@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { GameAwards, AchievementPage, Honeycomb } from "../components/Achievements"
 import { rarity, useAchievements, useObservedGame } from "../hooks/useAchievements"
 
@@ -31,6 +33,14 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it("leaves room for long level numbers and the native stepper on narrow screens", () => {
+  const styles = readFileSync(resolve(import.meta.dirname, "../components/Achievements.css"), "utf8")
+  const phone = styles.split("@media (max-width: 570px)")[1]
+  const field = phone.match(/\.ach-controls input\s*\{([^}]+)\}/)[1]
+  expect(field).toContain("width: calc(6ch + 1.5rem)")
+  expect(field).toContain("padding-inline: .25rem")
 })
 
 it("uses exact rarity thresholds and handles an empty population", () => {
