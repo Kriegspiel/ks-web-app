@@ -295,7 +295,9 @@
   .ach-step span:first-child::before { left: -1.65rem; }
   .ach-controls :is(input, button) { padding: .25rem .55rem; }
   .ach-controls h2 { font-size: 1rem; }
-  .ach-controls input { width: 4.5em; }
+  /* Reserve space for six digits and the native number controls. */
+  .ach-controls { column-gap: .5rem; }
+  .ach-controls input { width: calc(6ch + 1.5rem); padding-inline: .25rem; }
   .ach-players { padding: .45rem; font-size: .85rem; }
   .ach-players :is(a, nav) { flex-wrap: wrap; }
 }
