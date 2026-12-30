@@ -3,9 +3,24 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { expect, it } from "vitest"
+import { minify } from "terser"
 import { build } from "vite"
 import viteConfig from "../../vite.config.js"
 import { createServer } from "../../server.mjs"
+
+it("keeps license and preservation notices but omits test coverage directives from the bundle", async () => {
+  const { code } = await minify(`
+    /*! attribution */
+    /* @license Example */
+    /* @preserve required notice */
+    /* v8 ignore next -- @preserve tested separately */
+    window.ready = true
+  `, viteConfig.build.terserOptions)
+  expect(code).toContain("attribution")
+  expect(code).toContain("@license Example")
+  expect(code).toContain("@preserve required notice")
+  expect(code).not.toContain("v8 ignore")
+})
 
 it("keeps previous route chunks available to tabs open during a deployment", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ks-route-retention-"))

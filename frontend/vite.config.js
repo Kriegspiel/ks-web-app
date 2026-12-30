@@ -48,7 +48,11 @@ export default defineConfig({
     // additional dependencies to preload, so no browser shim is needed.
     modulePreload: { polyfill: false },
     minify: "terser",
-    terserOptions: { compress: { passes: 3 } },
+    terserOptions: {
+      compress: { passes: 3 },
+      // Keep Terser's notices, but leave Vitest's coverage directives in the test build.
+      format: { comments: /@copyright|@lic|@cc_on|^\**!|^(?!\s*v8 ignore).*@preserve/is },
+    },
     // Let browsers cache the board SVGs apart from the main JS and the achievement artwork.
     assetsInlineLimit: 0,
     manifest: true,
