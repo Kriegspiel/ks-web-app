@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
-import { MemoryRouter, Route, Routes } from "react-router"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { GameAwards, AchievementPage, Honeycomb } from "../components/Achievements"
@@ -13,7 +13,10 @@ const at = "2026-05-04T01:22:33"
 const badge = { name: "Old Friends", id: "old-friends", category: "Community", description: "Play ten games.", holders: 1, level: 50 }
 const knight = { ...badge, id: "knightfall", name: "Knightfall", category: "Checkmates", holders: 3, level: 1 }
 const profile = { items: [badge, knight], population: 200 }
-const players = [{ username: "Alice", at }]
+const players = [
+  { username: "Sam", at, is_bot: true },
+  { username: "Alice", at, is_bot: false },
+]
 const ready = {
   status: "ready", population: 2, live: true, groups: [
     { mine: true, username: "Alice", color: "white", items: [{ ...badge, previous: 49 }] },
@@ -21,11 +24,15 @@ const ready = {
   ],
 }
 const ok = data => ({ ok: true, json: async () => data })
+function Address() {
+  const { pathname, search } = useLocation()
+  return <span data-testid="address">{pathname + search}</span>
+}
 const mount = (path, content = <AchievementPage />) => render(<MemoryRouter initialEntries={[path]}>
-  <Routes><Route path="/achievements/:badgeId?" element={content} /></Routes>
+  <Address />
+  <Routes><Route path="/achievements/:badgeId?/:username?" element={content} /></Routes>
 </MemoryRouter>)
 
-const scrollIntoView = vi.fn()
 const observe = vi.fn()
 const unobserve = vi.fn()
 const disconnect = vi.fn()
@@ -39,13 +46,11 @@ beforeEach(() => {
       Object.assign(this, { observe, unobserve, disconnect })
     }
   })
-  Element.prototype.scrollIntoView = scrollIntoView
   auth.user = null
   vi.stubGlobal("fetch", vi.fn())
 })
 afterEach(() => {
   cleanup()
-  delete Element.prototype.scrollIntoView
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -56,14 +61,6 @@ it("shows profile rarity without a divider below the achievement description", (
   const rules = styles.match(/\.ach-detail b\s*\{[^}]+\}/g)
   expect(rules).not.toBeNull()
   for (const rule of rules) expect(rule).not.toMatch(/\bborder(?:-top)?\s*:/)
-})
-
-it("leaves room for long level numbers and the native stepper on narrow screens", () => {
-  expect(styles).toContain("html:has(.ach-controls) { scroll-behavior: auto; }")
-  const phone = styles.split("@media (max-width: 570px)")[1]
-  const field = phone.match(/\.ach-controls input\s*\{([^}]+)\}/)[1]
-  expect(field).toContain("width: calc(6ch + 1.5rem)")
-  expect(field).toContain("padding-inline: .25rem")
 })
 
 it("uses exact rarity thresholds and handles an empty population", () => {
@@ -79,7 +76,7 @@ it("keeps the rarest first and shows categories only when selected, including ke
   const [a, b] = screen.getAllByRole("button")
   expect(a).toHaveAccessibleName("Old Friends, level 50, 0.50%")
   expect(screen.queryByText("Community")).toBeNull()
-  expect(screen.getByRole("link", { name: "View level ladder" })).toHaveAttribute("href", "/achievements/old-friends?username=fil")
+  expect(screen.getByRole("link", { name: "View level ladder" })).toHaveAttribute("href", "/achievements/old-friends/fil")
   fireEvent.click(b)
   expect(screen.getByText("Checkmates")).toBeVisible()
   fireEvent.keyDown(b, {key: "a"})
@@ -122,8 +119,8 @@ it("polls pending results, celebrates once and keeps the opponent treatment off 
   expect(screen.queryByRole("region")).toBeNull()
   expect(await screen.findByText("Your achievements")).toBeVisible()
   expect(screen.getByText("Knightfall").closest(".ach-opponent")).toBeTruthy()
-  expect(screen.getByText("↑ Level 50").closest("a")).toHaveAttribute("href","/achievements/old-friends?level=50")
-  expect(screen.getByText("✦ New")).toBeVisible()
+  expect(screen.getByText("↑ Level 50").closest("a")).toHaveAttribute("href","/achievements/old-friends/Alice")
+  expect(screen.getByText("✦ New").closest("a")).toHaveAttribute("href", "/achievements/knightfall/Sam")
   await waitFor(() => expect(document.querySelector(".ach-arrive")).toBeTruthy())
   cleanup()
   mount("/achievements", <GameAwards game="SIX" observed />)
@@ -137,6 +134,7 @@ it("keeps reviews quiet, names both seats for nonparticipants and hides empty ga
     .mockResolvedValueOnce(ok({...ready,groups:[]}))
   mount("/achievements", <GameAwards game="OLD" review />)
   expect(await screen.findByText("Alice’s achievements · white")).toBeVisible()
+  expect(screen.getByText("Knightfall").closest("a")).toHaveAttribute("href", "/achievements/knightfall/Sam")
   expect(document.querySelector(".ach-opponent,.ach-arrive")).toBeNull()
   cleanup()
   mount("/achievements", <GameAwards game="OLD" observed />)
@@ -183,7 +181,7 @@ function respond(url, highest = 38) {
     const first=q.get("page")==="1"
     return ok({items:first ? players:[], more:first})
   }
-  const current = q.get("username") ? 2 : 0
+  const current = q.get("username") === "New" ? 0 : q.get("username") ? 2 : 0
   const selected = Math.min(Number(q.get("level")) || current || 1, highest)
   const start = 1 + Math.floor((selected - 1) / 8) * 8
   const items = Array.from({length:Math.min(8,highest-start+1)}, (_,i) => ({
@@ -192,11 +190,38 @@ function respond(url, highest = 38) {
   return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
 }
 
-it("fills the selected row through the earned time and stops before the player list", async () => {
+it("redirects old player links to their best level and keeps that row marked while browsing", async () => {
+  auth.user = { username: "Bob" }
+  fetch.mockImplementation(url => respond(url))
+  mount("/achievements/old-friends?username=Alice&level=1")
+  await screen.findByText("Alice · Level 2")
+  const address = screen.getByTestId("address")
+  expect(address.textContent).toBe("/achievements/old-friends/Alice")
+  expect(fetch.mock.calls[0][0]).toBe("/api/achievements/old-friends/levels?username=Alice&level=0")
+  const best = document.querySelector('button[aria-current=true]')
+  expect(best.querySelector('[data-earned=true]')).toHaveTextContent("Level 2")
+  expect(document.querySelector(".ach-summary strong")).toHaveTextContent("Level 2")
+  fireEvent.click(screen.getByText("Level 3", { selector: "button span" }))
+  await screen.findByText("Alice")
+  expect(document.querySelectorAll("[data-current=true]")).toHaveLength(1)
+  expect(best.closest(".ach-step")).toHaveAttribute("data-current", "true")
+  expect(document.querySelector(".ach-summary strong")).toHaveTextContent("Level 2")
+  expect(address.textContent).toBe("/achievements/old-friends/Alice")
+})
+
+it("keeps the path username and never highlights level one for an unearned player", async () => {
+  fetch.mockImplementation(url => respond(url))
+  mount("/achievements/old-friends/New?username=Alice&level=3")
+  await screen.findByText("New · Unearned")
+  expect(screen.getByTestId("address").textContent).toBe("/achievements/old-friends/New")
+  expect(document.querySelector('[data-earned=true],[data-current=true]')).toBeNull()
+})
+
+it("fills the highest earned row through the UTC date and stops before the player list", async () => {
   fetch.mockImplementation(url => respond(url))
   render(<style>{styles}</style>)
-  mount("/achievements/old-friends?username=Alice&level=1")
-  const button = (await screen.findByText("Level 1", { selector: "button span" })).closest("button")
+  mount("/achievements/old-friends/Alice")
+  const button = (await screen.findByText("Level 2", { selector: "button span" })).closest("button")
   fireEvent.click(button)
   await screen.findByText("Alice")
 
@@ -213,11 +238,16 @@ it("fills the selected row through the earned time and stops before the player l
   expect(getComputedStyle(stamp).backgroundColor).toBe(getComputedStyle(button).backgroundColor)
 })
 
-it("shows the UTC date beside each player and keeps the full time on the level", async () => {
+it("lists humans first and bots second, with only the UTC date beside each name and earned level", async () => {
   fetch.mockImplementation(url => respond(url))
-  mount("/achievements/old-friends?username=Alice&level=1")
+  mount("/achievements/old-friends/Alice")
   fireEvent.click(await screen.findByText("Level 1", { selector: "button span" }))
   const player = await screen.findByRole("link", { name: "Alice" })
+  const columns = screen.getAllByRole("region")
+  expect(columns.map(column => column.querySelector("h3").textContent)).toEqual(["Humans", "Bots"])
+  expect(columns[0]).toContainElement(player)
+  expect(columns[1]).toContainElement(screen.getByRole("link", { name: "Sam" }))
+  expect(player).toHaveAttribute("href", "/user/Alice")
   const date = player.closest(".ach-earner").querySelector("time")
   expect(date).toHaveTextContent(/^2026-05-04$/)
   expect(date).toHaveAttribute("datetime", "2026-05-04")
@@ -225,15 +255,27 @@ it("shows the UTC date beside each player and keeps the full time on the level",
   expect(screen.getByRole("tooltip")).toHaveTextContent(/^UTC$/)
   fireEvent.pointerLeave(date)
   expect(screen.queryByRole("tooltip")).toBeNull()
-  expect(document.querySelector('[data-current="true"] .ach-earned-time time')).toHaveTextContent("2026-05-04 01:22:33 UTC")
+  const dates = document.querySelectorAll(".ach-earned-time time, .ach-earner time")
+  expect(dates).toHaveLength(4)
+  for (const node of dates) expect(node).toHaveTextContent(/^2026-05-04$/)
+})
+
+it("keeps the two column positions on a bots-only page", async () => {
+  fetch.mockImplementation(url => url.includes("/players") ? ok({items:[players[0]], more:false}) : respond(url))
+  mount("/achievements/old-friends")
+  fireEvent.click(await screen.findByText("Level 3"))
+  expect(await screen.findByRole("region", {name:"Humans"})).toHaveTextContent("—")
+  expect(screen.getByRole("region", {name:"Bots"})).toHaveTextContent("Sam")
+  expect(screen.queryByRole("navigation")).toBeNull()
+  expect(document.querySelector(".ach-summary strong")).toHaveTextContent("Level 3")
 })
 
 it("shows the entire ladder in order, keeps dates and rarity, and pages only the earners", async () => {
   fetch.mockImplementation(url => respond(url))
-  mount("/achievements/old-friends?username=Alice")
+  mount("/achievements/old-friends/Alice")
   expect(await screen.findByText("Alice · Level 2")).toBeVisible()
   expect(screen.getByText("← Alice")).toHaveAttribute("href", "/user/Alice?badge=old-friends#achievements")
-  expect(screen.getAllByText("2026-05-04 01:22:33 UTC", { selector: "time" })).toHaveLength(2)
+  expect(screen.getAllByText("2026-05-04", { selector: "time" })).toHaveLength(2)
   expect(screen.queryByLabelText(/Next levels|Previous levels/)).toBeNull()
   await screen.findByText("Level 38")
   const labels = [...document.querySelectorAll(".ach-step [data-earned]")].map(node => node.textContent)
@@ -243,13 +285,8 @@ it("shows the entire ladder in order, keeps dates and rarity, and pages only the
     level => "/api/achievements/old-friends/levels?username=Alice&level=" + level
   ))
   expect(screen.getByText("Level 38").closest("button")).toHaveTextContent("0.81%")
-  const jump = screen.getByLabelText("Jump to level")
-  fireEvent.change(jump, {target:{value:"17"}})
-  fireEvent.click(screen.getByText("Go"))
-  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
-  expect(scrollIntoView).toHaveBeenCalledWith({ block:"center", behavior:"instant" })
-  expect(scrollIntoView.mock.instances[0]).toHaveTextContent("Level 17")
-  expect(screen.getByText("1 of 123 players")).toBeVisible()
+  expect(screen.queryByRole("spinbutton")).toBeNull()
+  expect(screen.queryByText("Go")).toBeNull()
   expect(document.querySelectorAll(".ach-step")).toHaveLength(38)
   fireEvent.click(screen.getByText("Level 3",{selector:"button span"}).closest("button"))
   expect(await screen.findByText("Alice")).toBeVisible()
@@ -263,19 +300,14 @@ it("shows the entire ladder in order, keeps dates and rarity, and pages only the
   expect(document.querySelectorAll(".ach-step")).toHaveLength(38)
 })
 
-it("keeps both ends of long ladders available and loads other ranges on approach or jump", async () => {
+it("keeps both ends of long ladders available and loads other ranges on approach", async () => {
   fetch.mockImplementation(url => respond(url, 1031))
   mount("/achievements/old-friends?level=127")
   await waitFor(() => expect(document.querySelector("[data-page]:last-child")).toHaveTextContent("Level 1,031"))
   expect(document.querySelector("[data-page]")).toHaveTextContent("Level 1")
   expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 127")
   expect(fetch).toHaveBeenCalledTimes(3)
-  const jump = screen.getByLabelText("Jump to level")
-  fireEvent.change(jump, {target:{value:"129"}})
-  fireEvent.click(screen.getByText("Go"))
-  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
-  const section = scrollIntoView.mock.instances[0]
-  expect(section).toHaveAttribute("data-page","16")
+  const section = document.querySelector('[data-page="16"]')
   expect(observe).toHaveBeenCalledWith(section)
   act(() => intersect([{target:section, isIntersecting:false}]))
   expect(fetch).toHaveBeenCalledTimes(3)
@@ -283,6 +315,7 @@ it("keeps both ends of long ladders available and loads other ranges on approach
   await waitFor(() => expect(section).toHaveTextContent("Level 129"))
   expect(unobserve).toHaveBeenCalledWith(section)
   expect(fetch).toHaveBeenCalledTimes(4)
+  fireEvent.click(screen.getByText("Level 129"))
   expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 129")
   expect(screen.getByText("Level 1,031")).toBeVisible()
   cleanup()
