@@ -18,11 +18,11 @@
 .tournament-form fieldset { border: 1px solid var(--border); max-height: 14rem; overflow-y: auto; }
 .tournament-form label.option { display: flex; align-items: center; gap: .6rem; font-weight: 450; padding-block: .35rem; }
 .tournament-form .wide, .event-list .wide { grid-column: 1 / -1; }
-.tournament-form button, .tournament-links button, .lobby-tabs button {
+.tournament-form button, .tournament-links button {
   min-height: 2.65rem; padding: .55rem 1rem; font: inherit; font-weight: 650; cursor: pointer;
   background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius);
 }
-.tournament-form button, .arena-seat button:first-child, .lobby-tabs [aria-pressed=true] {
+.tournament-form button, .arena-seat button:first-child {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent);
 }
 .tournament-form button:disabled, .tournament-links button:disabled { opacity: .55; cursor: default; }

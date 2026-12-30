@@ -68,89 +68,49 @@
 }
 
 .review-page__board-toolbar {
-  display: grid;
-  margin-bottom: 1rem;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  container-type: inline-size;
+  width: min(100%, 38rem);
+  margin: 0 auto 1rem;
 }
 
 .review-page__toolbar-line {
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 2vw, 1.45rem);
-  row-gap: 0.45rem;
-  min-width: 0;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
 }
 
 .review-page__toolbar-group {
-  display: inline-flex;
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-  line-height: 1;
 }
 
 .review-page__toolbar-label {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
   color: var(--muted-soft);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  line-height: 1;
   text-transform: uppercase;
 }
 
 .review-page__segmented-control {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 1 auto;
-  align-self: center;
-  gap: 0.15rem;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 0.18rem;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--surface-strong) 92%, var(--surface) 8%);
-  box-shadow: none;
-  line-height: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 
 .review-page__segmented-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin: 0;
-  padding: 0.34rem 0.62rem;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--muted-soft);
-  font-size: 0.8rem;
-  font-weight: 700;
-  line-height: 1.1;
-  box-shadow: none;
-  transform: none;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  font-size: clamp(0.875rem, 4.5cqi, 1rem);
 }
 
-.review-page__segmented-pill:hover,
-.review-page__segmented-pill:focus-visible {
-  background: var(--accent-soft);
-  color: var(--text);
-  transform: none;
-  box-shadow: none;
-}
-
-.review-page__segmented-pill.is-active {
-  border-color: var(--border);
-  background: var(--surface-strong);
-  color: var(--text);
+/* Fit both switches on one line when the board can accommodate five equal buttons. */
+@container (min-width: 34rem) {
+  .review-page__toolbar-line {
+    grid-template-columns: auto 3fr auto 2fr;
+  }
 }
 
 .review-page__replay-controls {
@@ -688,23 +648,6 @@
 @media (max-width: 768px) {
   .review-page__layout {
     grid-template-columns: 1fr;
-  }
-
-  .review-page__toolbar-line {
-    gap: 0.45rem;
-  }
-
-  .review-page__toolbar-group {
-    flex-wrap: wrap;
-    row-gap: 0.35rem;
-  }
-
-  .review-page__toolbar-label {
-    flex-basis: auto;
-  }
-
-  .review-page__segmented-pill {
-    padding: 0.32rem 0.52rem;
   }
 
   .review-page__log-header {

@@ -168,15 +168,33 @@ describe("shared board design", () => {
       [game, ".game-reserve-piece"],
       [game, ".phantom-menu__close"],
       [game, ".phantom-menu__piece-button"],
-      [review, ".review-page__segmented-pill"],
+      [readCss("App.css"), ".review-page__segmented-pill"],
       [review, ".review-page__replay-controls button"],
       [tutor, ".coach-page .coach-icon-button"],
     ]) {
       expect(rule(css, selector)).toContain("min-height: 44px;")
     }
     expect(rule(game, ".game-reserve-pieces")).toContain("repeat(auto-fit, minmax(44px, 1fr))")
-    expect(rule(review, ".review-page__segmented-control")).toContain("flex-wrap: wrap;")
     expect(rule(tutor, ".has-sidebar > .coach-sidebar")).toContain("var(--app-header-height, 49px)")
+  })
+
+  it("shares the Lobby switch styling and keeps each board selector on one row", () => {
+    const app = readCss("App.css")
+    const review = readCss("pages/Review.css")
+    const buttons = rule(app, ".lobby-tabs button,\n.review-page__segmented-pill")
+    expect(buttons).toContain("background: var(--surface);")
+    expect(buttons).toContain("color: var(--text);")
+    const selected = rule(app, '.lobby-tabs [aria-pressed="true"],\n.review-page__segmented-pill[aria-selected="true"]')
+    expect(selected).toContain("background: var(--accent);")
+    expect(selected).toContain("color: var(--on-accent);")
+
+    const segments = rule(review, ".review-page__segmented-control")
+    expect(segments).toContain("grid-auto-flow: column;")
+    expect(segments).toContain("grid-auto-columns: minmax(0, 1fr);")
+    expect(segments).not.toMatch(/(?:padding|border|gap):/)
+    const toolbar = rule(review, ".review-page__board-toolbar")
+    expect(toolbar).toContain("width: min(100%, 38rem);")
+    expect(toolbar).not.toMatch(/(?:padding|border|background):/)
   })
 
   it("keeps black reserve and phantom thumbnails visible on dark controls", () => {

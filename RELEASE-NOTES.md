@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.22 — Clearer board controls
+
+Game review and live spectating now use the Lobby’s connected buttons for View and Bottom. Each row highlights your selection and stays together on small screens.
+
 ## 1.7.21 — Missed first moves
 
 If White or Black misses the 60-second deadline for their first move, the game page explains why play stopped and offers a direct link back to the lobby.
