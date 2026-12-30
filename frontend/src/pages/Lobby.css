@@ -150,7 +150,8 @@
 .lobby-bot-picker { display: grid; gap: 0.45rem; min-width: 0; }
 .lobby-bot-tier-picker {
   position: relative;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.45rem;
   min-width: 0;
 }
