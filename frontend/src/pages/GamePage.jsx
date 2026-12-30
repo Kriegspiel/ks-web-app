@@ -15,7 +15,7 @@ import { announcementSoundCategories, createGameSoundPlayer } from "../gameSound
 import { askAny, createGameEventsSource, deleteWaitingGame, getGame, getGamePublicStatus, getGameState, recoverPendingGameActions, resignGame, submitMove } from "../services/api"
 import { FILES, getAllowedMoveTargets, PIECE_ASSETS, RANKS } from "../components/chessboard"
 import { formatNextTurnPawnAnnouncement, formatRuleVariant } from "../utils/rules"
-import { formatClock, projectClock, reconcileClockSnapshot } from "./gameClock"
+import { formatClock, openingSide, projectClock, reconcileClockSnapshot } from "./gameClock"
 import "./GamePage.css"
 
 const POLL_INTERVAL_MS = 500
@@ -1960,7 +1960,7 @@ export default function GamePage() {
   const [rawGameState, setGameState] = useState(null)
   const [gameMeta, setGameMeta] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState("")
   const [submittingAction, setSubmittingAction] = useState(false)
   const [fromSquare, setFromSquare] = useState("")
@@ -1988,7 +1988,11 @@ export default function GamePage() {
     }
     return window.localStorage.getItem(GAME_SOUND_MUTE_STORAGE_KEY) === "1"
   })
-  const gameState = !rawGameState || rawGameState.__gameRef === gameRef ? rawGameState : null
+  const snapshot = rawGameState?.__gameRef === gameRef ? rawGameState : null
+  // A missed opening discards the board. Only interpret a 404 in the context
+  // of an active opening we actually observed, never from a local clock alone.
+  const missedOpening = loadError?.status === 404 && openingSide(snapshot)
+  const gameState = missedOpening ? null : snapshot
   const gameStateStatus = gameState?.state ?? ""
   const observedGame = useObservedGame(gameRef, gameStateStatus)
 
@@ -2112,13 +2116,13 @@ export default function GamePage() {
       clockSnapshotAtMsRef.current = syncedAtMs
       setClockSnapshotAtMs(syncedAtMs)
       setClockNowMs(receivedAtMs)
-      setError("")
+      setLoadError(null)
       setLoading(false)
     } catch (requestError) {
       if (requestId !== stateRequestIdRef.current || requestedGameRef !== previousGameRefRef.current) {
         return
       }
-      if (arena && requestError.status === 404) {
+      if (arena && requestError?.status === 404) {
         navigate("/tournaments/" + arena.code, { replace: true, state: { returned: arena.game, tournamentId: arena.id } })
         return
       }
@@ -2130,14 +2134,14 @@ export default function GamePage() {
           }
           if (publicStatus?.state === "completed") {
             navigate(`/game/${publicStatus?.game_code ?? requestedGameRef}/review`, { replace: true })
-            setError("")
+            setLoadError(null)
             return
           }
         } catch {
           // Keep the original access error when public status cannot be loaded.
         }
       }
-      setError(gameRequestErrorMessage(requestError, "Unable to load this game right now."))
+      setLoadError(requestError ?? {})
     } finally {
       if (statePollInFlightRef.current === requestId) {
         statePollInFlightRef.current = null
@@ -2202,7 +2206,7 @@ export default function GamePage() {
     setGameState(null)
     setGameMeta(null)
     setLoading(Boolean(gameRef))
-    setError("")
+    setLoadError(null)
     setActionError("")
     setSubmittingAction(false)
     setFromSquare("")
@@ -2222,7 +2226,7 @@ export default function GamePage() {
   }, [gameRef])
 
   useEffect(() => {
-    pollState({ silent: false })
+    pollState()
     pollMetadata()
   }, [pollMetadata, pollState])
 
@@ -2303,49 +2307,45 @@ export default function GamePage() {
       return undefined
     }
 
-    const pollSilently = () => {
-      pollState({ silent: true, preserveViewport: false })
-    }
-
+    // The board, stream and focus handler share one lifetime. A discarded
+    // opening must stop all three, including any reconnect polling.
     const source = createGameEventsSource(gameRef)
-    if (!source) {
-      const intervalId = window.setInterval(pollSilently, POLL_INTERVAL_MS)
-      return () => {
-        window.clearInterval(intervalId)
-      }
+    const pollSilently = () => pollState({ silent: true })
+    const refreshVisibleTab = () => {
+      if (document.visibilityState !== "hidden") pollSilently()
     }
+    window.addEventListener("focus", refreshVisibleTab)
+    document.addEventListener("visibilitychange", refreshVisibleTab)
 
-    let fallbackIntervalId = null
-    const startFallbackPolling = () => {
-      if (fallbackIntervalId !== null) {
-        return
-      }
-      fallbackIntervalId = window.setInterval(pollSilently, POLL_INTERVAL_MS)
-    }
+    let fallbackId
     const stopFallbackPolling = () => {
-      if (fallbackIntervalId === null) {
-        return
-      }
-      window.clearInterval(fallbackIntervalId)
-      fallbackIntervalId = null
+      window.clearInterval(fallbackId)
+      fallbackId = null
     }
     const handleGameChanged = () => {
       stopFallbackPolling()
-      pollState({ silent: true, preserveViewport: false, force: true })
+      pollState({ silent: true, force: true })
     }
-
-    source.addEventListener("connected", stopFallbackPolling)
-    source.addEventListener("game_changed", handleGameChanged)
-    source.onopen = stopFallbackPolling
-    source.onerror = startFallbackPolling
-    const safetyIntervalId = window.setInterval(pollSilently, SSE_SAFETY_POLL_INTERVAL_MS)
-
+    if (source) {
+      source.addEventListener("connected", stopFallbackPolling)
+      source.addEventListener("game_changed", handleGameChanged)
+      source.onopen = stopFallbackPolling
+      source.onerror = () => {
+        fallbackId ??= window.setInterval(pollSilently, POLL_INTERVAL_MS)
+      }
+    }
+    const intervalId = window.setInterval(pollSilently, source ? SSE_SAFETY_POLL_INTERVAL_MS : POLL_INTERVAL_MS)
     return () => {
+      window.removeEventListener("focus", refreshVisibleTab)
+      document.removeEventListener("visibilitychange", refreshVisibleTab)
+      window.clearInterval(intervalId)
       stopFallbackPolling()
-      window.clearInterval(safetyIntervalId)
-      source.removeEventListener("connected", stopFallbackPolling)
-      source.removeEventListener("game_changed", handleGameChanged)
-      source.close()
+      if (source) {
+        source.onopen = source.onerror = null
+        source.removeEventListener("connected", stopFallbackPolling)
+        source.removeEventListener("game_changed", handleGameChanged)
+        source.close()
+      }
     }
   }, [gameRef, gameStateStatus, pollState])
 
@@ -2382,29 +2382,6 @@ export default function GamePage() {
       }
     }
   }, [gameRef, gameState?.__finalStatePending, gameState?.state, pollState])
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") {
-      return undefined
-    }
-    if (!gameRef || !gameStateStatus || gameStateStatus === "completed") {
-      return undefined
-    }
-
-    const refreshVisibleTab = () => {
-      if (document.visibilityState === "hidden") {
-        return
-      }
-      pollState({ silent: true, preserveViewport: false })
-    }
-
-    window.addEventListener("focus", refreshVisibleTab)
-    document.addEventListener("visibilitychange", refreshVisibleTab)
-    return () => {
-      window.removeEventListener("focus", refreshVisibleTab)
-      document.removeEventListener("visibilitychange", refreshVisibleTab)
-    }
-  }, [gameRef, gameStateStatus, pollState])
 
   useEffect(() => {
     if (!isIllegalMoveActionError(actionError) || !illegalMoveContextRef.current || !gameState) {
@@ -2470,6 +2447,11 @@ export default function GamePage() {
   }, [clockSnapshotAtMs, gameState?.clock?.active_color, gameState?.move_number, gameState?.state])
 
   useLayoutEffect(() => {
+    if (missedOpening) {
+      viewportRestoreRef.current = null
+      window.scrollTo({ top: 0, behavior: "instant" })
+      return
+    }
     const viewport = viewportRestoreRef.current
     if (!viewport) {
       return
@@ -2478,7 +2460,7 @@ export default function GamePage() {
     restoreViewportPosition(viewport)
     window.requestAnimationFrame(() => restoreViewportPosition(viewport))
     viewportRestoreRef.current = null
-  }, [gameState, loading, submittingAction, actionError])
+  }, [gameState, loading, submittingAction, actionError, missedOpening])
 
   const possibleActions = gameState?.possible_actions ?? []
   const signedInAs = user?.username ?? user?.email ?? "player"
@@ -2564,21 +2546,15 @@ export default function GamePage() {
   const displayClock = useMemo(
     () => projectClock(gameState?.clock, {
       gameState: gameState?.state,
-      moveNumber: gameState?.move_number,
       syncedAtMs: clockSnapshotAtMs,
       nowMs: clockNowMs,
     }),
-    [clockNowMs, clockSnapshotAtMs, gameState?.clock, gameState?.move_number, gameState?.state]
+    [clockNowMs, clockSnapshotAtMs, gameState?.clock, gameState?.state]
   )
-  const activeClockColor = displayClock?.active_color ?? null
+  const activeClockColor = displayClock?.active_color
+  const activeRemaining = displayClock?.opening_remaining ?? displayClock?.[activeClockColor + "_remaining"]
   useEffect(() => {
-    if (gameStateStatus !== "active" || !activeClockColor) {
-      clockExpiryPollRef.current = ""
-      return
-    }
-
-    const activeRemaining = displayClock?.opening_remaining ?? (activeClockColor === "white" ? displayClock?.white_remaining : displayClock?.black_remaining)
-    if (!Number.isFinite(activeRemaining) || activeRemaining > 0) {
+    if (gameStateStatus !== "active" || !activeClockColor || !Number.isFinite(activeRemaining) || activeRemaining > 0) {
       clockExpiryPollRef.current = ""
       return
     }
@@ -2594,12 +2570,10 @@ export default function GamePage() {
     }
 
     clockExpiryPollRef.current = pollKey
-    pollState({ silent: true, preserveViewport: false, force: true })
+    pollState({ silent: true, force: true })
   }, [
     activeClockColor,
-    displayClock?.opening_remaining,
-    displayClock?.black_remaining,
-    displayClock?.white_remaining,
+    activeRemaining,
     gameRef,
     gameState?.clock?.last_updated_at,
     gameState?.move_number,
@@ -3537,13 +3511,22 @@ export default function GamePage() {
         return
       }
 
-      setActionError(gameRequestErrorMessage(requestError, "Unable to submit move right now."))
+      handlePlayError(requestError, "Unable to submit move right now.")
     } finally {
       if (isCurrentSubmitAttempt()) {
         submitMoveContextRef.current = null
         setSubmittingAction(false)
       }
     }
+  }
+
+  function handlePlayError(requestError, fallback) {
+    if (openingSide(gameState) &&
+        (requestError?.status === 404 || requestError?.code === "GAME_NOT_ACTIVE")) {
+      void pollState({ silent: true, force: true })
+      return
+    }
+    setActionError(gameRequestErrorMessage(requestError, fallback))
   }
 
   async function handlePromotionSelect(suffix) {
@@ -3601,7 +3584,7 @@ export default function GamePage() {
       }
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
-      setActionError(gameRequestErrorMessage(requestError, "Unable to ask the referee right now."))
+      handlePlayError(requestError, "Unable to ask the referee right now.")
     } finally {
       setSubmittingAction(false)
     }
@@ -3622,7 +3605,7 @@ export default function GamePage() {
       await resignGame(gameState?.game_id ?? gameRef, playerId)
       await pollState({ silent: true, preserveViewport: true, force: true })
     } catch (requestError) {
-      setActionError(gameRequestErrorMessage(requestError, "Unable to resign right now."))
+      handlePlayError(requestError, "Unable to resign right now.")
     } finally {
       setSubmittingAction(false)
     }
@@ -3674,6 +3657,19 @@ export default function GamePage() {
     setActionError("")
   }
 
+  if (missedOpening) {
+    return (
+      <main className="page-shell game-canceled">
+        <div role="status">
+          <h1>Game canceled</h1>
+          <p>{formatCurrentMessageActor(missedOpening)} didn’t make their first move within 60 seconds.</p>
+        </div>
+        <p>Join another game or create a new one in the lobby.</p>
+        <Link to="/lobby" className="button-link button-link--primary">Back to lobby</Link>
+      </main>
+    )
+  }
+
   const phantomMenuSquare = phantomMenu?.square ?? ""
   const phantomOnMenuSquare = phantomsEnabled && phantomMenuSquare ? placements[phantomMenuSquare] : ""
   const nonNarrativeActionError = actionError && !actionError.toLowerCase().startsWith("illegal move") ? actionError : ""
@@ -3695,7 +3691,7 @@ export default function GamePage() {
         </div>
         <p className="game-page__signed-in">Signed in as {signedInAs}.</p>
       </div>
-      {error ? <p className="auth-error" role="alert">{error}</p> : null}
+      {loadError && <p className="auth-error" role="alert">{gameRequestErrorMessage(loadError, "Unable to load this game right now.")}</p>}
 
       {gameState ? (
         <>
@@ -3853,7 +3849,11 @@ export default function GamePage() {
               </div>
 
               {displayClock?.opening_remaining != null && (
-                <strong className="opening-clock">{activeClockColor === "white" ? "White" : "Black"} must move within {Math.ceil(displayClock.opening_remaining)}s</strong>
+                <strong className="opening-clock">
+                  {displayClock.opening_remaining > 0
+                    ? `${formatCurrentMessageActor(activeClockColor)} must move within ${Math.ceil(displayClock.opening_remaining)}s`
+                    : "Checking game status…"}
+                </strong>
               )}
               {dragPreviewPiece ? (
                 <div className="game-drag-preview" ref={dragPreviewRef} aria-hidden="true">

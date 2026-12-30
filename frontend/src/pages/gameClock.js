@@ -1,31 +1,33 @@
+function activeSide(clock) {
+  const color = clock.active_color
+  return color === "white" || color === "black" ? color : null
+}
+
+export function openingSide(state) {
+  return state?.state === "active" && Number.isFinite(state.clock?.opening_remaining)
+    ? activeSide(state.clock)
+    : null
+}
+
 export function projectClock(clock, { gameState = "active", syncedAtMs, nowMs } = {}) {
   if (!clock || typeof clock !== "object") {
     return null
   }
 
-  let whiteRemaining = Number(clock.white_remaining)
-  let blackRemaining = Number(clock.black_remaining)
-  const rawActiveColor = clock.active_color === "white" || clock.active_color === "black" ? clock.active_color : null
-  const activeColor = rawActiveColor
-  let opening = clock.opening_remaining
-
-  if (gameState === "active" && activeColor && Number.isFinite(syncedAtMs) && Number.isFinite(nowMs)) {
-    const elapsedSeconds = Math.max(0, (nowMs - syncedAtMs) / 1000)
-    if (Number.isFinite(opening)) opening = Math.max(0, opening - elapsedSeconds)
-    if (activeColor === "white" && Number.isFinite(whiteRemaining)) {
-      whiteRemaining = Math.max(0, whiteRemaining - elapsedSeconds)
-    }
-    if (activeColor === "black" && Number.isFinite(blackRemaining)) {
-      blackRemaining = Math.max(0, blackRemaining - elapsedSeconds)
+  const side = activeSide(clock)
+  const projected = {
+    white_remaining: Number(clock.white_remaining),
+    black_remaining: Number(clock.black_remaining),
+    active_color: side,
+  }
+  if (Number.isFinite(clock.opening_remaining)) projected.opening_remaining = clock.opening_remaining
+  if (gameState === "active" && side && Number.isFinite(syncedAtMs) && Number.isFinite(nowMs)) {
+    const elapsed = Math.max(0, (nowMs - syncedAtMs) / 1000)
+    for (const key of [side + "_remaining", "opening_remaining"]) {
+      if (Number.isFinite(projected[key])) projected[key] = Math.max(0, projected[key] - elapsed)
     }
   }
-
-  return {
-    ...(Number.isFinite(opening) ? { opening_remaining: opening } : {}),
-    white_remaining: whiteRemaining,
-    black_remaining: blackRemaining,
-    active_color: activeColor,
-  }
+  return projected
 }
 
 export function reconcileClockSnapshot(previousState, nextState, { previousSyncedAtMs, nextSyncedAtMs } = {}) {
@@ -35,8 +37,7 @@ export function reconcileClockSnapshot(previousState, nextState, { previousSynce
   }
 
   const previousClock = previousState?.clock
-  const rawNextActiveColor = nextClock.active_color === "white" || nextClock.active_color === "black" ? nextClock.active_color : null
-  const nextActiveColor = rawNextActiveColor
+  const nextActiveColor = activeSide(nextClock)
 
   const sameActiveStretch =
     previousState?.state === "active" &&
@@ -50,35 +51,9 @@ export function reconcileClockSnapshot(previousState, nextState, { previousSynce
     return nextClock
   }
 
-  const projectedPreviousClock = projectClock(previousClock, {
-    gameState: previousState?.state,
-    moveNumber: previousState?.move_number,
-    syncedAtMs: previousSyncedAtMs,
-    nowMs: nextSyncedAtMs,
-  })
-
-  /* v8 ignore next 3 -- @preserve sameActiveStretch requires a previous clock object, so projection cannot be null here. */
-  if (!projectedPreviousClock) {
-    return nextClock
-  }
-
-  if (nextActiveColor === "white") {
-    return {
-      ...nextClock,
-      white_remaining: Math.min(
-        Number(nextClock.white_remaining),
-        Number(projectedPreviousClock.white_remaining),
-      ),
-    }
-  }
-
-  return {
-    ...nextClock,
-    black_remaining: Math.min(
-      Number(nextClock.black_remaining),
-      Number(projectedPreviousClock.black_remaining),
-    ),
-  }
+  const projected = projectClock(previousClock, { syncedAtMs: previousSyncedAtMs, nowMs: nextSyncedAtMs })
+  const key = nextActiveColor + "_remaining"
+  return { ...nextClock, [key]: Math.min(nextClock[key], projected[key]) }
 }
 
 export function formatClock(seconds) {

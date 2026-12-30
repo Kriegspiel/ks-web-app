@@ -3,6 +3,31 @@
   overflow-anchor: none;
 }
 
+.game-canceled {
+  text-align: center;
+  max-width: 32rem;
+  padding-block: clamp(3rem, 10vh, 7rem) 2rem;
+}
+
+.game-canceled h1 {
+  margin-bottom: .85rem;
+  font-size: clamp(2rem, 6vw, 2.75rem);
+}
+
+.game-canceled h1::before {
+  content: "";
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 1.5rem;
+  border-radius: 50%;
+  background: var(--accent-soft) url("../assets/first-move-clock.svg") center / 2.5rem no-repeat;
+}
+
+.game-canceled p { text-wrap: balance; }
+.game-canceled [role="status"] p { color: var(--text); font-weight: 600; }
+.game-canceled .button-link { margin-top: 1.5rem; min-width: 12rem; }
+
 .game-page__header {
   --game-page-header-spacing: 0.85rem;
   display: grid;

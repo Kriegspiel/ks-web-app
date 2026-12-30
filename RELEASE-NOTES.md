@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.21 — Missed first moves
+
+If White or Black misses the 60-second deadline for their first move, the game page explains why play stopped and offers a direct link back to the lobby.
+
 ## 1.7.20 — Achievement player dates
 
 Expand an achievement level to see the UTC date each player earned it. Hover over a date, focus it or tap it to see “UTC”. The level itself still shows both UTC and local times.
