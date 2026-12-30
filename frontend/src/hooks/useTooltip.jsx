@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react"
 import { createPortal } from "react-dom"
 
-export function useTooltip(label, width = 208) {
+export function useTooltip(label, width = 208, beside) {
   const id = useId()
   const [position, setPosition] = useState(null)
   useEffect(() => {
@@ -17,11 +17,17 @@ export function useTooltip(label, width = 208) {
       window.removeEventListener("resize", dismiss)
     }
   }, [position])
-  function show(event) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    setPosition({ root: event.currentTarget.closest("dialog") ?? document.body,
-      style: { maxWidth: "min(" + width + "px, calc(100vw - 16px))", left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 16)),
-        ...(rect.bottom + 48 > window.innerHeight ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) } })
+  function show({ currentTarget }) {
+    const { left, top, bottom } = currentTarget.getBoundingClientRect()
+    const { innerWidth, innerHeight } = window
+    const style = beside && left >= width + 8
+      ? { left: left - width, top: top - 6 }
+      : {
+          maxWidth: Math.min(width, innerWidth - 16),
+          left: Math.max(8, Math.min(left, innerWidth - width - 16)),
+          ...(bottom + 48 > innerHeight ? { bottom: innerHeight - top + 6 } : { top: bottom + 6 }),
+        }
+    setPosition({ root: currentTarget.closest("dialog") ?? document.body, style })
   }
   return {
     show,

@@ -274,7 +274,7 @@ html:has(.ach-controls) { scroll-behavior: auto; }
 .ach-earned-time { padding: .5rem 0 .75rem 3rem; }
 .ach-players { padding: .25rem 1rem 1rem 3rem; }
 .ach-players :is(.ach-earner, nav) { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
-.ach-earner { flex-wrap: wrap; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.ach-earner { align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .ach-players time { flex: none; }
 @media (max-width: 800px) {
   .ach-layout { display: block; }

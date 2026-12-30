@@ -213,6 +213,21 @@ it("fills the selected row through the earned time and stops before the player l
   expect(getComputedStyle(stamp).backgroundColor).toBe(getComputedStyle(button).backgroundColor)
 })
 
+it("shows the UTC date beside each player and keeps the full time on the level", async () => {
+  fetch.mockImplementation(url => respond(url))
+  mount("/achievements/old-friends?username=Alice&level=1")
+  fireEvent.click(await screen.findByText("Level 1", { selector: "button span" }))
+  const player = await screen.findByRole("link", { name: "Alice" })
+  const date = player.closest(".ach-earner").querySelector("time")
+  expect(date).toHaveTextContent(/^2026-05-04$/)
+  expect(date).toHaveAttribute("datetime", "2026-05-04")
+  fireEvent.pointerEnter(date)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/^UTC$/)
+  fireEvent.pointerLeave(date)
+  expect(screen.queryByRole("tooltip")).toBeNull()
+  expect(document.querySelector('[data-current="true"] .ach-earned-time time')).toHaveTextContent("2026-05-04 01:22:33 UTC")
+})
+
 it("shows the entire ladder in order, keeps dates and rarity, and pages only the earners", async () => {
   fetch.mockImplementation(url => respond(url))
   mount("/achievements/old-friends?username=Alice")
