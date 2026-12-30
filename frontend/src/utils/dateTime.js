@@ -23,25 +23,27 @@ function localParts(date, zone) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`
 }
 
-function offset(date, zone) {
-  return Math.round((Date.parse(localParts(date, zone) + "Z") - date.getTime()) / 60000)
+function offset(date, local) {
+  return Math.round((Date.parse(local + "Z") - date.getTime()) / 60000)
 }
 
-export function formatUtcDateTime(value, zone = viewerZone()) {
-  if (!value) return ""
-  if (calendar.test(value)) return value
+export function cityName(zone) {
+  return zone.split("/").at(-1).replaceAll("_", " ")
+}
+
+export function timestampParts(value, zone = viewerZone()) {
+  if (calendar.test(value)) return { iso: value, utc: value }
   const date = instant(value)
-  if (!Number.isFinite(date.getTime())) return String(value)
-  const utc = date.toISOString().slice(0, 19).replace("T", " ") + " UTC"
-  if (!zone) return utc
-  const minutes = offset(date, zone)
+  if (!Number.isFinite(date.getTime())) return null
+  const iso = date.toISOString()
+  const utc = iso.slice(0, 19).replace("T", " ") + " UTC"
+  if (!zone) return { iso, utc }
+  const wall = localParts(date, zone)
+  const minutes = offset(date, wall)
   const sign = minutes < 0 ? "−" : "+"
   const label = pad(Math.floor(Math.abs(minutes) / 60)) + ":" + pad(Math.abs(minutes) % 60)
-  return `${utc} · ${localParts(date, zone).replace("T", " ")} ${zone} (UTC${sign}${label})`
-}
-
-export function formatUtcDate(value) {
-  return formatUtcDateTime(value)
+  const local = wall.replace("T", " ") + " " + cityName(zone)
+  return { iso, utc, local, detail: zone + " (UTC" + sign + label + ")" }
 }
 
 export function localInput(value, zone) {
@@ -51,7 +53,10 @@ export function localInput(value, zone) {
 export function scheduleChoices(local, zone) {
   if (!local) return []
   const wall = Date.parse(local + ":00Z")
-  const offsets = new Set([-1, 0, 1].map(day => offset(new Date(wall + day * 86400000), zone)))
+  const offsets = new Set([-1, 0, 1].map(day => {
+    const date = new Date(wall + day * 86400000)
+    return offset(date, localParts(date, zone))
+  }))
   return [...offsets].map(minutes => new Date(wall - minutes * 60000).toISOString())
     .filter(iso => localInput(iso, zone) === local).sort()
 }

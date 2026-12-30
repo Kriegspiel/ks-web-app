@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { userApi } from "../services/api"
-import { formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import { formatRuleVariant } from "../utils/rules"
 import "./GameHistory.css"
 
@@ -70,10 +70,6 @@ const OPPONENT_GROUP_FILTERS = [
 ]
 
 /* v8 ignore start -- @preserve helper compatibility branches are exercised through focused helper tests and page-level current-shape tests. */
-function formatDate(value) {
-  return formatUtcDateTime(value) || "—"
-}
-
 function stringValue(value) {
   return typeof value === "string" ? value.trim() : ""
 }
@@ -276,7 +272,7 @@ function selectedFilterCount(filters) {
 }
 
 function isInteractiveTarget(target) {
-  return target instanceof Element && Boolean(target.closest("a, button, input, label, select, textarea, summary"))
+  return target instanceof Element && Boolean(target.closest("a, button, input, label, select, textarea, summary, time[tabindex]"))
 }
 
 function defaultSortDirection(columnKey) {
@@ -901,7 +897,7 @@ export default function GameHistoryPage() {
                           <td>{path ? <Link to={path}>{displayValue(game.result)}</Link> : displayValue(game.result)}</td>
                           <td>{formatReason(game.reason)}</td>
                           <td>{turnCount(game)}</td>
-                          <td>{formatDate(game.played_at)}</td>
+                          <td><Timestamp value={game.played_at} /></td>
                         </tr>
                       )
                     }) : (

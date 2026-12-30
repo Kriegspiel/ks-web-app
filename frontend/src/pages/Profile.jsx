@@ -11,7 +11,7 @@ import TierBadge from "../components/TierBadge"
 import { botAvailableForViewer, botReasoningLevel, isInactiveBot, subscriptionPathForTierCode, viewerBotAccessTier } from "../botCatalog"
 import { useAuth } from "../hooks/useAuth"
 import { createGame, getBots, userApi } from "../services/api"
-import { formatUtcDate } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import { DEFAULT_BOT_RULE_VARIANTS, formatRuleVariant } from "../utils/rules"
 import "./Profile.css"
 
@@ -485,10 +485,6 @@ const BOT_LLM_TIER_DETAILS_BY_USERNAME = {
   },
 }
 
-function formatDate(value) {
-  return formatUtcDate(value) || "Unknown"
-}
-
 function statOrZero(value) {
   return Number.isFinite(Number(value)) ? Number(value) : 0
 }
@@ -917,7 +913,7 @@ export default function ProfilePage() {
   return (
     <main className="page-shell profile-page">
       <h1>{profile?.username}</h1>
-      <p>Member since {formatDate(profile?.member_since)}.</p>
+      <p>Member since <Timestamp value={profile?.member_since} fallback="Unknown" /></p>
       <ProfileSections>
         {profileTier ? (
           <section className={`profile-card profile-tier-card ${profileTier.className}`} aria-label={profileTierLabel}>

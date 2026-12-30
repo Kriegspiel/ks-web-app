@@ -113,7 +113,7 @@ describe("UsersReportPage", () => {
     expect(within(userRow).getByText("white, checkmate")).toBeInTheDocument()
     expect(within(gamesSection).getByText("black")).toBeInTheDocument()
     expect(liveRow).toHaveTextContent("—")
-    expect(within(gamesSection).getByText(/^2026-05-01 12:00:00 UTC · /)).toBeInTheDocument()
+    expect(within(gamesSection).getByText(/^2026-05-01 12:00:00 UTC$/, { selector: "time" })).toBeInTheDocument()
 
     nowSpy.mockRestore()
   })

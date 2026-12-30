@@ -248,7 +248,7 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   background: color-mix(in srgb, #ff813e 10%, transparent);
   box-shadow: inset 3px 0 #ea581f;
 }
-.ach-step span:first-child::before {
+.ach-step [data-earned]::before {
   content: "";
   position: absolute;
   left: -2rem;
@@ -263,10 +263,10 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   font-size: .73rem;
 }
 .ach-step span[data-earned="true"]::before { content: "✓"; background: var(--accent); color: var(--on-accent); }
-.ach-step time { font-size: .81rem; font-weight: 400; color: var(--muted); display: block; }
+.ach-earned-time { margin: -.6rem 0 .75rem 3rem; }
 .ach-players { padding: .25rem 1rem 1rem 3rem; }
-.ach-players :is(a, nav) { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
-.ach-players a { border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.ach-players :is(.ach-earner, nav) { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
+.ach-earner { flex-wrap: wrap; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .ach-players time { flex: none; }
 @media (max-width: 800px) {
   .ach-layout { display: block; }
@@ -298,12 +298,13 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   .ach-summary b { font-size: 1.17rem; }
   .ach-summary span { max-width: 37%; }
   .ach-columns { grid-template-columns: minmax(0, 1fr) 24% 29%; padding: .8rem .4rem .8rem 2rem; font-size: .84rem; }
-  .ach-step span:first-child::before { left: -1.65rem; }
+  .ach-step [data-earned]::before { left: -1.65rem; }
   .ach-controls :is(input, button) { padding: .25rem .55rem; }
   .ach-controls h2 { font-size: 1rem; }
   /* Reserve space for six digits and the native number controls. */
   .ach-controls { column-gap: .5rem; }
   .ach-controls input { width: calc(6ch + 1.5rem); padding-inline: .25rem; }
+  .ach-earned-time { margin-left: 2rem; }
   .ach-players { padding: .45rem; font-size: .85rem; }
-  .ach-players :is(a, nav) { flex-wrap: wrap; }
+  .ach-players :is(.ach-earner, nav) { flex-wrap: wrap; }
 }

@@ -1659,7 +1659,7 @@ describe("GamePage", () => {
     const summary = await screen.findByLabelText("Completed game summary")
     expect(within(summary).getByText("You won by checkmate")).toBeInTheDocument()
     expect(within(summary).getByText("White wins by checkmate")).toBeInTheDocument()
-    expect(within(summary).getByText(/^2026-04-05 12:03:12 UTC · /)).toBeInTheDocument()
+    expect(within(summary).getByText(/^2026-04-05 12:03:12 UTC$/, { selector: "time" })).toBeInTheDocument()
     expect(within(summary).getByText("3m 12s")).toBeInTheDocument()
     const code = within(summary).getByRole("button", { name: "Copy game code ABC123" })
     expect(code).toHaveClass("copy-code")

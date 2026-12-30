@@ -5,7 +5,7 @@ import EloChart from "../components/EloChart"
 import { ELO_TRACKS } from "../components/eloChartConstants"
 import { useAuth } from "../hooks/useAuth"
 import { getMyActiveGames, getMyArchivedGames, userApi } from "../services/api"
-import { formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import { formatRuleVariant } from "../utils/rules"
 
 const ACTIVE_STATES = new Set(["active"])
@@ -60,10 +60,6 @@ function formatResultSummary(resultTrack) {
     lossesLabel: `${gamesLost} (${formatRate(gamesLost)})`,
     drawsLabel: `${gamesDrawn} (${formatRate(gamesDrawn)})`,
   }
-}
-
-function formatUpdatedAt(isoDate) {
-  return formatUtcDateTime(isoDate)
 }
 
 function sortRecentGames(games) {
@@ -256,7 +252,7 @@ export default function HomePage() {
                             {renderPlayerLink(game.black, "Waiting…")}
                           </div>
                           <div className="lobby-meta">Rules: {formatRuleVariant(game.rule_variant)}</div>
-                          <div className="lobby-meta">Updated {formatUpdatedAt(game.updated_at ?? game.created_at)}</div>
+                          <div className="lobby-meta">Updated <Timestamp value={game.updated_at ?? game.created_at} fallback="" /></div>
                         </div>
 	                        {/* v8 ignore next -- @preserve game-code and game-id link fallbacks are both asserted; v8 reports this nullish edge separately. */}
 	                        <Link to={`/game/${game.game_code ?? game.game_id}`}>Open</Link>
