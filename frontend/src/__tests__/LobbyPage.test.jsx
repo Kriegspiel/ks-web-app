@@ -321,6 +321,9 @@ describe("LobbyPage", () => {
       "Public games",
       "Live tournaments",
     ])
+    for (const name of ["Create waiting game", "Create arena"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("type", "submit")
+    }
     expect(headings.at(-1).closest(".lobby-card--stats")).toBe(headings.at(-2).closest(".lobby-card--stats"))
     const open = screen.getByRole("region", { name: "Open games" })
     const listings = open.closest(".lobby-card--listings")

@@ -108,6 +108,6 @@ export default function TournamentForm({ bots, event = initial, onSave }) {
       </div>}
     </>}
     {error && <p className="wide auth-error" role="alert">{error}</p>}
-    <button className="wide" type="submit" disabled={busy || (scheduled && !start)}>{event.id ? "Save changes" : "Create Arena"}</button>
+    <button className="wide" type="submit" disabled={busy || (scheduled && !start)}>{event.id ? "Save changes" : "Create arena"}</button>
   </form>
 }
