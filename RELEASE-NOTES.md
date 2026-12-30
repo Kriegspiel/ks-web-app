@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.8.0 — Achievements
+
+Find your rarest badges below Stats, explore every level and its earners, and see what each player earned above the final result and at the bottom of Review.
+
 ## 1.7.7 — Copy game and tournament codes anywhere
 
 Click a game or tournament code to copy it. The same button and confirmation appear throughout the app. Arena countdowns show days, hours, minutes and seconds, and a short list explains how to play. Every page shows the app and backend versions above the footer.

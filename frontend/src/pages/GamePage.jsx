@@ -1,3 +1,5 @@
+import { GameAwards } from "../components/Achievements"
+import { useObservedGame } from "../hooks/useAchievements"
 import { arenaEntry } from "../services/tournaments"
 import { formatUtcDateTime as timestamp } from "../utils/dateTime"
 import { SpectatorControls } from "../components/Spectators"
@@ -2062,6 +2064,7 @@ export default function GamePage() {
   })
   const gameState = !rawGameState || rawGameState.__gameRef === gameRef ? rawGameState : null
   const gameStateStatus = gameState?.state ?? ""
+  const observedGame = useObservedGame(gameRef, gameStateStatus)
 
   const lastTapRef = useRef({ square: "", time: 0 })
   const boardCardRef = useRef(null)
@@ -3776,6 +3779,7 @@ export default function GamePage() {
               aria-label="Completed game summary"
             >
               <div className="game-complete-summary__topline">Game finished</div>
+              <GameAwards game={gameRef} observed={observedGame} />
               <div className="game-complete-summary__hero">
                 <div className="game-complete-summary__copy">
                   <h2>{completedHeading}</h2>

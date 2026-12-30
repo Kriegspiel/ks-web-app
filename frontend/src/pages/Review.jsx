@@ -1,3 +1,4 @@
+import { GameAwards } from "../components/Achievements"
 import { formatUtcDateTime as timestamp } from "../utils/dateTime"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import * as reviewLog from "../utils/reviewLog"
@@ -1098,6 +1099,7 @@ export default function ReviewPage() {
           </div>
         </section>
       ) : null}
+      {!loading && !error && game ? <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} /> : null}
     </main>
   )
 }

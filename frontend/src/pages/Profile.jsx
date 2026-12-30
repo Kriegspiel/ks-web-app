@@ -1,3 +1,5 @@
+import { Honeycomb } from "../components/Achievements"
+import { useAchievements } from "../hooks/useAchievements"
 import { TournamentStats } from "./TournamentLists"
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
@@ -817,6 +819,7 @@ export default function ProfilePage() {
   const userOpponentRows = useMemo(() => (userMetrics?.opponents ?? []).slice(0, 5), [userMetrics])
   const userRulesetRows = useMemo(() => (userMetrics?.rulesets ?? []).slice(0, 4), [userMetrics])
   const profileUsername = profile?.username || username
+  const earned = useAchievements("/user/" + encodeURIComponent(profileUsername) + "/achievements")
   const challengeAvailabilityReady = challengeBotsProfileUsername === profileUsername
   const isOwnGuestProfile = user?.is_guest === true && profile?.role === "guest" && user?.username === profile?.username
   const convertedUsername = regularNameFromGuest(profile?.username)
@@ -1080,6 +1083,10 @@ export default function ProfilePage() {
           </div>
           <EloChart seriesByMode={ratingSeries} emptyText="No finished games with rating history yet." ratingTrack={ratingTrack} showTrackToggle={false} />
         </section>
+
+        {earned.data ? (
+          <Honeycomb className="profile-card" key={profileUsername} result={earned.data} username={profileUsername} />
+        ) : null}
 
         {isBotProfile ? (
           <section className="profile-card profile-challenge-card" aria-label="Challenge this bot">
