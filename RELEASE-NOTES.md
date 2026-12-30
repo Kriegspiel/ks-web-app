@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.16 — Profile registration date
+
+“Member since” now shows just the UTC registration date, so every viewer sees the same day.
+
 ## 1.7.15 — UTC and local time
 
 Timestamps now show UTC first and local time with the city on the next line. Hover, focus or tap a timestamp to see the full time zone and its UTC offset for that date.

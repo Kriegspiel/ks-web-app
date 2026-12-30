@@ -298,7 +298,10 @@ describe("ProfilePage", () => {
 
     await screen.findByRole("heading", { name: "fil" })
     expect(mockApi.userApi.getGameHistory).toHaveBeenCalledWith("fil", 1, 20, { includeFilterOptions: false })
-    expect(screen.getByText("Member since")).toHaveTextContent("Member since 2026-01-01 00:00:00 UTC")
+    const membership = screen.getByText("Member since")
+    expect(membership).toHaveTextContent(/^Member since 2026-01-01$/)
+    expect(membership.querySelector("time")).toHaveAttribute("datetime", "2026-01-01")
+    expect(membership.querySelector("time")).not.toHaveAttribute("tabindex")
     expect(screen.getByRole("region", { name: "Player tier" })).toBeInTheDocument()
     expect(within(screen.getByRole("region", { name: "Player tier" })).getByRole("link", { name: "Player tier: Tier T2 Club. View subscription options" })).toHaveAttribute("href", "/subscription")
     expect(screen.getByRole("heading", { name: "Tier T2 Club" })).toBeInTheDocument()

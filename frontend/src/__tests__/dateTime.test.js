@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest"
-import { timestampParts, scheduleChoices, viewerZone } from "../utils/dateTime"
+import { timestampParts, scheduleChoices, utcDate, viewerZone } from "../utils/dateTime"
 
 describe("date and time policy", () => {
+  it("uses the UTC calendar day for membership, including legacy and offset timestamps", () => {
+    expect(utcDate("2026-04-03T23:09:06.731000")).toBe("2026-04-03")
+    expect(utcDate("2026-04-04T01:09:06+02:00")).toBe("2026-04-03")
+    expect(utcDate("2026-04-03")).toBe("2026-04-03")
+    expect(utcDate("invalid")).toBeUndefined()
+    expect(utcDate(undefined)).toBeUndefined()
+  })
   it("shows UTC, local calendar rollover and the offset at the instant", () => {
     expect(timestampParts("2027-01-10T00:30:00", "America/Los_Angeles")).toEqual({
       iso: "2027-01-10T00:30:00.000Z", utc: "2027-01-10 00:30:00 UTC",

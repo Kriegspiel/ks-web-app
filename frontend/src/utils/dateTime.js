@@ -14,6 +14,10 @@ function instant(value) {
   return new Date(typeof value === "string" && /T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(value) ? value + "Z" : value)
 }
 
+export function utcDate(value) {
+  return value && instant(value).toJSON()?.slice(0, 10)
+}
+
 function localParts(date, zone) {
   const fields = new Intl.DateTimeFormat("en-GB", {
     timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
