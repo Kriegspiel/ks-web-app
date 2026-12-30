@@ -1,12 +1,10 @@
 # Release Notes
 
-## 1.8.1 — Level numbers on phones
-
-The jump field now shows all five digits of levels such as 23,030 on narrow screens.
-
-## 1.8.0 — Achievements
+## 1.7.8 — Achievements
 
 Find your rarest badges below Stats, explore every level and its earners, and see what each player earned above the final result and at the bottom of Review.
+
+The jump field now shows all five digits of levels such as 23,030 on narrow screens.
 
 ## 1.7.7 — Copy game and tournament codes anywhere
 
