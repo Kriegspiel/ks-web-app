@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.27 — Review the game behind an achievement
+
+Select a player’s award date to review the game where they earned that level. This works on a player’s own ladder and beside each name in the Humans and Bots lists.
+
 ## 1.7.26 — Achievement highlights
 
 The red highlight marks a named player’s highest earned level. General achievement pages keep all rows neutral, including when you open a level to see who earned it.

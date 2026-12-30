@@ -126,7 +126,15 @@ export function GameAwards({ game, review = false, observed = false, participant
   </section>
 }
 
-function Earners({ path }) {
+function AwardDate({ at, gameCode, username, level }) {
+  const dateLink = gameCode && {
+    to: "/game/" + encodeURIComponent(gameCode) + "/review",
+    label: "Review " + username + "’s game for level " + num(level),
+  }
+  return <Timestamp value={at} dateOnly dateLink={dateLink} />
+}
+
+function Earners({ path, level }) {
   const [page, setPage] = useState(1)
   const state = useAchievements(path + "&page=" + page)
   if (!state.data) return <Status state={state} />
@@ -136,9 +144,9 @@ function Earners({ path }) {
     {items.length ? <div className="ach-groups">
       {["Humans", "Bots"].map(label => <section key={label} aria-label={label}>
         <h3>{label}</h3>
-        {groups[label]?.map(({ username, at }) => <div className="ach-earner" key={username}>
+        {groups[label]?.map(({ username, at, game_code }) => <div className="ach-earner" key={username}>
           <Link to={playerUrl(username)}><strong>{username}</strong></Link>
-          <Timestamp value={at} dateOnly />
+          <AwardDate at={at} gameCode={game_code} username={username} level={level} />
         </div>) || <span>—</span>}
       </section>)}
     </div> : <p>No players have reached this level yet.</p>}
@@ -246,9 +254,11 @@ function LevelList({ item, profile, path, url, retry }) {
                   <span data-earned={row.level <= current}>Level {num(row.level)}</span>
                   <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
                 </button>
-                {date && <div className="ach-earned-time"><Timestamp value={date} dateOnly /></div>}
+                {date && <div className="ach-earned-time">
+                  <AwardDate at={date} gameCode={profile && row.game_code} username={profile} level={row.level} />
+                </div>}
               </div>
-              {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
+              {open && <Earners level={row.level} path={path + "/" + row.level + "/players?generation=" + generation} />}
             </div>
           })}
         </div>

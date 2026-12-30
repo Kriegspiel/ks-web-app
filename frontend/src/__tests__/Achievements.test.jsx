@@ -14,8 +14,8 @@ const badge = { name: "Old Friends", id: "old-friends", category: "Community", d
 const knight = { ...badge, id: "knightfall", name: "Knightfall", category: "Checkmates", holders: 3, level: 1 }
 const profile = { items: [badge, knight], population: 200 }
 const players = [
-  { username: "Sam", at, is_bot: true },
-  { username: "Alice", at, is_bot: false },
+  { username: "Sam", at, is_bot: true, game_code: "BOT123" },
+  { username: "Alice", at, is_bot: false, game_code: "HUM123" },
 ]
 const ready = {
   status: "ready", population: 2, live: true, groups: [
@@ -30,7 +30,10 @@ function Address() {
 }
 const mount = (path, content = <AchievementPage />) => render(<MemoryRouter initialEntries={[path]}>
   <Address />
-  <Routes><Route path="/achievements/:badgeId?/:username?" element={content} /></Routes>
+  <Routes>
+    <Route path="/achievements/:badgeId?/:username?" element={content} />
+    <Route path="/game/:gameCode/review" element={<p>Game review</p>} />
+  </Routes>
 </MemoryRouter>)
 
 const observe = vi.fn()
@@ -186,6 +189,7 @@ function respond(url, highest = 38) {
   const start = 1 + Math.floor((selected - 1) / 8) * 8
   const items = Array.from({length:Math.min(8,highest-start+1)}, (_,i) => ({
     level: start+i, at: start+i<=current?at:null, holders:Math.max(1,12-start-i),
+    game_code: start+i<=current ? ["HUM123", "HUM456"][start+i-1] : null,
     first_at: start+i === 1 ? "2026-04-04T00:15:00Z" : "2026-04-12T23:18:00Z",
   }))
   return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
@@ -204,6 +208,7 @@ it.each([
   const dates = document.querySelectorAll(".ach-earned-time time")
   expect(dates).toHaveLength(38)
   expect(dates[0]).toHaveTextContent(/^2026-04-04$/)
+  expect(document.querySelector(".ach-earned-time a")).toBeNull()
   expect(dates[8]).toHaveTextContent(/^2026-04-12$/)
   expect(document.querySelectorAll("[data-earned=true]")).toHaveLength(user ? 2 : 0)
   expect(screen.queryByText("2026-05-04")).toBeNull()
@@ -215,6 +220,7 @@ it.each([
   expect(document.querySelector("[data-current=true], [aria-current=true]")).toBeNull()
   expect(level.closest(".ach-step").querySelector(".ach-earned-time time")).toHaveTextContent(/^2026-04-12$/)
   expect(screen.getByText("Alice").closest(".ach-earner").querySelector("time")).toHaveTextContent(/^2026-05-04$/)
+  expect(screen.getByRole("link", { name: /review.*Alice.*level 9/i })).toHaveAttribute("href", "/game/HUM123/review")
   fireEvent.click(level)
   expect(document.querySelector("[data-current=true], [aria-current=true]")).toBeNull()
 })
@@ -290,6 +296,13 @@ it("lists humans first and bots second, with only the UTC date beside each name 
   const date = player.closest(".ach-earner").querySelector("time")
   expect(date).toHaveTextContent(/^2026-05-04$/)
   expect(date).toHaveAttribute("datetime", "2026-05-04")
+  expect(date).not.toHaveAttribute("tabindex")
+  expect(player.closest(".ach-earner").querySelector('a[href="/game/HUM123/review"]')).toContainElement(date)
+  const botReview = screen.getByRole("link", { name: /2026-05-04.*review.*Sam.*level 1/i })
+  expect(botReview).toHaveAttribute("href", "/game/BOT123/review")
+  fireEvent.focus(botReview)
+  expect(botReview).toHaveAccessibleDescription("UTC")
+  fireEvent.blur(botReview)
   fireEvent.pointerEnter(date)
   expect(screen.getByRole("tooltip")).toHaveTextContent(/^UTC$/)
   fireEvent.pointerLeave(date)
@@ -297,6 +310,27 @@ it("lists humans first and bots second, with only the UTC date beside each name 
   const dates = document.querySelectorAll(".ach-earned-time time, .ach-earner time")
   expect(dates).toHaveLength(4)
   for (const node of dates) expect(node).toHaveTextContent(/^2026-05-04$/)
+  expect([...document.querySelectorAll(".ach-earned-time a")].map(a => a.getAttribute("href"))).toEqual([
+    "/game/HUM123/review", "/game/HUM456/review",
+  ])
+  fireEvent.click(botReview)
+  expect(screen.getByTestId("address")).toHaveTextContent("/game/BOT123/review")
+  expect(screen.getByText("Game review")).toBeVisible()
+})
+
+it("keeps dates without an available review readable and links later player pages to their own games", async () => {
+  fetch.mockImplementation(url => {
+    if (!url.includes("/players")) return respond(url)
+    const first = url.endsWith("page=1")
+    return ok({items:first ? [{...players[0], game_code:null}] : [players[1]], more:first})
+  })
+  mount("/achievements/old-friends")
+  fireEvent.click(await screen.findByText("Level 1", { selector:"button span" }))
+  const player = await screen.findByRole("link", {name:"Sam"})
+  expect(player.closest(".ach-earner").querySelector("time")).toHaveTextContent("2026-05-04")
+  expect(player.closest(".ach-earner").querySelectorAll("a")).toHaveLength(1)
+  fireEvent.click(screen.getByText("Next players"))
+  expect(await screen.findByRole("link", {name:/review.*Alice.*level 1/i})).toHaveAttribute("href", "/game/HUM123/review")
 })
 
 it("keeps the two column positions on a bots-only page", async () => {
