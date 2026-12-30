@@ -149,12 +149,12 @@
   font-size: 0.92rem;
   line-height: 1.35;
 }
-.lobby-bot-picker { display: grid; gap: 0.45rem; padding-top: 0.15rem; }
+.lobby-bot-picker { display: grid; gap: 0.45rem; min-width: 0; }
 .lobby-bot-tier-picker {
   position: relative;
   display: grid;
   gap: 0.45rem;
-  width: min(100%, 32rem);
+  min-width: 0;
 }
 .lobby-bot-tier-picker__button {
   display: grid;
@@ -183,13 +183,21 @@
 .lobby-bot-tier-picker__value,
 .lobby-bot-tier-picker__option {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
 }
 .lobby-bot-tier-picker__value {
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+}
+.lobby-bot-tier-picker__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem 0.5rem;
+  min-width: 0;
 }
 .lobby-bot-tier-picker__placeholder {
   color: var(--muted-soft);
@@ -207,10 +215,12 @@
 .lobby-bot-tier-picker__limit {
   color: var(--muted-soft);
 }
-.lobby-bot-tier-picker__name,
-.lobby-bot-tier-picker__limit {
+.lobby-bot-tier-picker__name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.lobby-bot-tier-picker__limit {
+  white-space: nowrap;
 }
 .lobby-bot-tier-picker__chevron {
   width: 0;
@@ -281,7 +291,6 @@
   color: var(--muted-soft);
 }
 .lobby-bot-tier-picker__option.is-unavailable .lobby-bot-tier-picker__limit {
-  justify-self: end;
   padding: 0.08rem 0.38rem;
   border: 1px solid var(--border);
   border-radius: 2px;
@@ -289,7 +298,6 @@
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 750;
-  white-space: nowrap;
 }
 .lobby-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
 .lobby-stats-tile { display: grid; gap: 0.3rem; padding: 16px 0; border: 0; border-radius: var(--radius-sm); background: transparent;   border-top: 1px solid var(--border);
@@ -406,15 +414,8 @@
   .lobby-stats-grid { grid-template-columns: 1fr 1fr; }
   .lobby-list:not(.lobby-open-games-list) li { align-items: flex-start; flex-direction: column; }
   .lobby-opponent-options { grid-template-columns: 1fr; }
-  .lobby-bot-tier-picker { width: 100%; }
   .lobby-bot-tier-picker__listbox {
     width: 100%;
     max-height: 20rem;
-  }
-  .lobby-bot-tier-picker__value {
-    grid-template-columns: auto auto auto minmax(0, 1fr);
-  }
-  .lobby-bot-tier-picker__limit {
-    grid-column: 4;
   }
 }

@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.10 — Readable bot names in the Lobby
+
+The bot picker now spans the full width of the game form below the Human and Bot choices. Long names and tier requirements wrap onto separate lines when space is tight.
+
 ## 1.7.9 — All achievement levels
 
 Each achievement now shows one continuous ladder from level 1 through the highest level reached. Scroll or jump to a level to see its rarity and select it to see who earned it.
