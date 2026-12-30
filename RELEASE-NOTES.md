@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.28 — Matching Lobby buttons
+
+**Create arena** now uses the same lettering, height and spacing as **Create waiting game** and **Create bot game**.
+
 ## 1.7.27 — Review the game behind an achievement
 
 Select a player’s award date to review the game where they earned that level. This works on a player’s own ladder and beside each name in the Humans and Bots lists.
