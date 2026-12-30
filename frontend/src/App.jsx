@@ -15,6 +15,7 @@ import GamePage from "./pages/GamePage"
 import WatchPage from "./pages/WatchPage"
 import ReviewPage from "./pages/Review"
 import TutorPage from "./pages/Tutor"
+import { AchievementPage } from "./components/Achievements"
 import ProfilePage from "./pages/Profile"
 import GameHistoryPage from "./pages/GameHistory"
 import LeaderboardPage from "./pages/Leaderboard"
@@ -248,6 +249,7 @@ export function AppRoutes() {
             )}
           />
           <Route path="/tutor" element={<RequireTutorAccess><TutorPage /></RequireTutorAccess>} />
+          <Route path="/achievements/:badgeId?" element={<AchievementPage />} />
           <Route path="/user/:username" element={<ProfilePage />} />
           <Route path="/user/:username/games" element={<GameHistoryPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

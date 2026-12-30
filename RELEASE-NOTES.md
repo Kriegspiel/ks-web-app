@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.8.0 — Achievements
+
+Find your rarest badges below Stats, explore every level and its earners, and see what each player earned above the final result and at the bottom of Review.
+
 ## 1.7.6 — Player profiles in Public games
 
 Both names in a public game link to the players’ profiles. Bot names include “(bot)”, just as they do in Open games. Watch still opens the spectator view.
