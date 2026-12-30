@@ -30,6 +30,7 @@ function squareCenter(square, orientation) {
 
 function ChessBoard({
   boardFen,
+  pieceAssets = PIECE_ASSETS,
   orientation = "white",
   highlightedSquares = [],
   lastMoveSquares = [],
@@ -173,7 +174,7 @@ function ChessBoard({
                 ) : null}
                 {piece && (
                   <span className={`piece ${piece === piece.toUpperCase() ? "white" : "black"}`}>
-                    <img className="piece__image" src={PIECE_ASSETS[piece]} alt={PIECE_LABELS[piece]} draggable="false" />
+                    <img className="piece__image" src={pieceAssets[piece]} alt={PIECE_LABELS[piece]} draggable="false" />
                   </span>
                 )}
               </button>

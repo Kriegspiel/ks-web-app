@@ -1,11 +1,11 @@
-export function formatCompletedResult(result) {
+export function formatCompletedResult(result, winnerName) {
   if (!result || typeof result !== "object") {
     return "Result unavailable"
   }
 
-  const winner = result.winner
-    ? `${String(result.winner).charAt(0).toUpperCase()}${String(result.winner).slice(1)} wins`
-    : "Draw"
+  const color = String(result.winner)
+  const name = winnerName || color.charAt(0).toUpperCase() + color.slice(1)
+  const winner = result.winner ? `${name} wins` : "Draw"
   const reason = formatResultReason(result.reason)
   return reason ? `${winner} by ${reason}` : winner
 }

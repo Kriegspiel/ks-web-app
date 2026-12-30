@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.30 — From live game to replay
+
+When a game ends, the watch page shows the result, both players’ ratings and any achievements they earned. Select **Review game** to replay the moves from either side or the referee’s view. Once loaded, the replay works offline in the same tab.
+
 ## 1.7.29 — Game stats for spectators
 
 Below the board and referee log, see who plays White and Black, open their profiles and compare their ratings. The game details show the current turn and move number even while you replay an earlier move.
