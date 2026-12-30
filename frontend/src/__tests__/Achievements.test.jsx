@@ -200,17 +200,17 @@ it("fills the selected row through the earned time and stops before the player l
   fireEvent.click(button)
   await screen.findByText("Alice")
 
-  const row = button.closest(".ach-step")
-  const level = getComputedStyle(button)
-  const stamp = getComputedStyle(row.querySelector(".ach-earned-time"))
-  expect(level.borderRadius).toBe("0")
-  expect(level.boxShadow).toContain("inset")
-  expect(stamp.boxShadow).toBe(level.boxShadow)
-  expect(stamp.backgroundColor).toBe(level.backgroundColor)
-  expect(stamp.paddingTop).toBe("0.5rem")
-  expect(stamp.paddingBottom).toBe("0.75rem")
-  expect(getComputedStyle(row.querySelector(".ach-players")).backgroundColor).not.toBe(level.backgroundColor)
-  expect(getComputedStyle(row.nextElementSibling.querySelector(".ach-earned-time")).boxShadow).not.toBe(level.boxShadow)
+  const step = button.closest(".ach-step")
+  const row = button.closest(".ach-level-row")
+  const stamp = step.querySelector(".ach-earned-time")
+  expect(row).toContainElement(stamp)
+  expect(row).not.toContainElement(step.querySelector(".ach-players"))
+  const fill = getComputedStyle(row).backgroundColor
+  expect(fill).not.toBe(getComputedStyle(step.nextElementSibling.querySelector(".ach-level-row")).backgroundColor)
+  expect(getComputedStyle(button).borderRadius).toBe("0")
+  expect(getComputedStyle(stamp).paddingTop).toBe("0.5rem")
+  expect(getComputedStyle(stamp).paddingBottom).toBe("0.75rem")
+  expect(getComputedStyle(stamp).backgroundColor).toBe(getComputedStyle(button).backgroundColor)
 })
 
 it("shows the entire ladder in order, keeps dates and rarity, and pages only the earners", async () => {

@@ -244,12 +244,17 @@ html:has(.ach-controls) { scroll-behavior: auto; }
 .ach-step { border-top: 1px solid var(--border); position: relative; }
 .ach-step button.ach-columns { border: 0; border-radius: 0; background: transparent; min-height: 66px; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }
-.ach-step[data-current="true"] > :is(button.ach-columns, .ach-earned-time) {
+.ach-step[data-current="true"] > .ach-level-row {
+  position: relative;
   background: color-mix(in srgb, #ff813e 10%, transparent);
-  box-shadow: inset 3px 0 #ea581f;
 }
-.ach-step[data-current="true"] > button.ach-columns:hover {
-  background: color-mix(in srgb, #ff813e 10%, var(--accent-soft));
+.ach-step[data-current="true"] > .ach-level-row::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #ea581f;
+  pointer-events: none;
 }
 .ach-step [data-earned]::before {
   content: "";
