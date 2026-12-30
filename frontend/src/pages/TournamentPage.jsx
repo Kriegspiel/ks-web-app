@@ -179,7 +179,10 @@ function EventView({ code, token, returned, originalId }) {
             <CopyCode code={code} kind="tournament" />
           </div>
           <h1>{event.name}</h1>
-          <p>Hosted by {event.organizer} · {event.private ? "Private" : "Public"} · {eligibility[event.participants]}</p>
+          <p>
+            Hosted by <Link to={"/user/" + encodeURIComponent(event.organizer)}>{event.organizer}</Link>
+            {" · "}{event.private ? "Private" : "Public"} · {eligibility[event.participants]}
+          </p>
           <strong>{formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · Rated</strong>
         </div>
         {(live || upcoming) && <div className="arena-countdown">{upcoming ? "Starts in" : "Matchmaking ends in"}

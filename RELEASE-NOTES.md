@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.12 — Arena hosts and copy buttons
+
+Click the host’s name on an Arena page to open their profile. Game and tournament codes now share one compact button with a copy icon and clear feedback.
+
 ## 1.7.11 — Readable bot names in the Lobby
 
 The bot picker now spans the full width of the game form below the Human and Bot choices. Long names and tier requirements wrap onto separate lines when space is tight.
