@@ -25,18 +25,34 @@ const mount = (path, content = <AchievementPage />) => render(<MemoryRouter init
   <Routes><Route path="/achievements/:badgeId?" element={content} /></Routes>
 </MemoryRouter>)
 
+const scrollIntoView = vi.fn()
+const observe = vi.fn()
+const unobserve = vi.fn()
+const disconnect = vi.fn()
+let intersect
+
 beforeEach(() => {
+  vi.clearAllMocks()
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback) {
+      intersect = callback
+      Object.assign(this, { observe, unobserve, disconnect })
+    }
+  })
+  Element.prototype.scrollIntoView = scrollIntoView
   auth.user = null
   vi.stubGlobal("fetch", vi.fn())
 })
 afterEach(() => {
   cleanup()
+  delete Element.prototype.scrollIntoView
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
 it("leaves room for long level numbers and the native stepper on narrow screens", () => {
   const styles = readFileSync(resolve(import.meta.dirname, "../components/Achievements.css"), "utf8")
+  expect(styles).toContain("html:has(.ach-controls) { scroll-behavior: auto; }")
   const phone = styles.split("@media (max-width: 570px)")[1]
   const field = phone.match(/\.ach-controls input\s*\{([^}]+)\}/)[1]
   expect(field).toContain("width: calc(6ch + 1.5rem)")
@@ -154,51 +170,108 @@ it("offers the full catalogue and retries errors", async () => {
   expect(screen.getByText("Knightfall").closest("a")).toHaveAttribute("href","/achievements/knightfall")
 })
 
-function respond(url) {
+function respond(url, highest = 38) {
   const {pathname,searchParams:q} = new URL(url, "https://local.invalid")
   if (pathname.endsWith("/players")) {
     const first=q.get("page")==="1"
     return ok({items:first ? players:[], more:first})
   }
   const current = q.get("username") ? 2 : 0
-  const selected = Number(q.get("level")) || current || 1
-  const start = selected <= 8 ? 1 : 9
-  const items = Array.from({length:start===1?8:2}, (_,i) => ({
-    level: start+i, at: start+i<=current?at:null, holders:12-start-i,
+  const selected = Math.min(Number(q.get("level")) || current || 1, highest)
+  const start = 1 + Math.floor((selected - 1) / 8) * 8
+  const items = Array.from({length:Math.min(8,highest-start+1)}, (_,i) => ({
+    level: start+i, at: start+i<=current?at:null, holders:Math.max(1,12-start-i),
   }))
-  return ok({ ...badge, current, selected, highest:10, items, population:123, generation:"g" })
+  return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
 }
 
-it("pages and jumps beyond the profile level, expands another level, and loads each stable page of earners", async () => {
-  fetch.mockImplementation(respond)
+it("shows the entire ladder in order, keeps dates and rarity, and pages only the earners", async () => {
+  fetch.mockImplementation(url => respond(url))
   mount("/achievements/old-friends?username=Alice")
   expect(await screen.findByText("Alice · Level 2")).toBeVisible()
   expect(screen.getByText("← Alice")).toHaveAttribute("href", "/user/Alice?badge=old-friends#achievements")
   expect(screen.getAllByText("4 May 2026")).toHaveLength(2)
-  fireEvent.click(screen.getByLabelText("Next levels"))
-  expect(await screen.findByText("Levels 9–10 of 10.", {exact:false})).toBeVisible()
-  fireEvent.click(screen.getByLabelText("Previous levels"))
-  const jump = await screen.findByLabelText("Jump to level")
-  fireEvent.change(jump, {target:{value:"4"}})
+  expect(screen.queryByLabelText(/Next levels|Previous levels/)).toBeNull()
+  await screen.findByText("Level 38")
+  const labels = [...document.querySelectorAll(".ach-step [data-earned]")].map(node => node.textContent.replace("4 May 2026", ""))
+  expect(labels).toEqual(Array.from({length:38}, (_,i) => "Level " + (i+1)))
+  expect(fetch).toHaveBeenCalledTimes(5)
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([0,9,17,25,33].map(
+    level => "/api/achievements/old-friends/levels?username=Alice&level=" + level
+  ))
+  expect(screen.getByText("Level 38").closest("button")).toHaveTextContent("0.81%")
+  const jump = screen.getByLabelText("Jump to level")
+  fireEvent.change(jump, {target:{value:"17"}})
   fireEvent.click(screen.getByText("Go"))
-  await screen.findByText("8 of 123 players")
-  fireEvent.click(screen.getByRole("button",{name:/Level 3/}))
+  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+  expect(scrollIntoView).toHaveBeenCalledWith({ block:"center", behavior:"instant" })
+  expect(scrollIntoView.mock.instances[0]).toHaveTextContent("Level 17")
+  expect(screen.getByText("1 of 123 players")).toBeVisible()
+  expect(document.querySelectorAll(".ach-step")).toHaveLength(38)
+  fireEvent.click(screen.getByText("Level 3",{selector:"button span"}).closest("button"))
   expect(await screen.findByText("Alice")).toBeVisible()
   expect(fetch.mock.calls.at(-1)[0]).toContain("/levels/3/players?generation=g&page=1")
   fireEvent.click(screen.getByText("Next players"))
   expect(await screen.findByText(/No players/)).toBeVisible()
   fireEvent.click(screen.getByText("Previous players"))
   await screen.findByText("Alice")
-  fireEvent.click(screen.getByRole("button",{name:/Level 3/}))
+  fireEvent.click(screen.getByText("Level 3",{selector:"button span"}).closest("button"))
   expect(screen.queryByText("Alice")).toBeNull()
+  expect(document.querySelectorAll(".ach-step")).toHaveLength(38)
+})
+
+it("keeps both ends of long ladders available and loads other ranges on approach or jump", async () => {
+  fetch.mockImplementation(url => respond(url, 1031))
+  mount("/achievements/old-friends?level=127")
+  await waitFor(() => expect(document.querySelector("[data-page]:last-child")).toHaveTextContent("Level 1,031"))
+  expect(document.querySelector("[data-page]")).toHaveTextContent("Level 1")
+  expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 127")
+  expect(fetch).toHaveBeenCalledTimes(3)
+  const jump = screen.getByLabelText("Jump to level")
+  fireEvent.change(jump, {target:{value:"129"}})
+  fireEvent.click(screen.getByText("Go"))
+  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+  const section = scrollIntoView.mock.instances[0]
+  expect(section).toHaveAttribute("data-page","16")
+  expect(observe).toHaveBeenCalledWith(section)
+  act(() => intersect([{target:section, isIntersecting:false}]))
+  expect(fetch).toHaveBeenCalledTimes(3)
+  act(() => intersect([{target:section, isIntersecting:true}]))
+  await waitFor(() => expect(section).toHaveTextContent("Level 129"))
+  expect(unobserve).toHaveBeenCalledWith(section)
+  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 129")
+  expect(screen.getByText("Level 1,031")).toBeVisible()
+  cleanup()
+  expect(disconnect).toHaveBeenCalled()
+})
+
+it("recovers an incomplete or stale ladder and cancels pending loads on navigation", async () => {
+  let resolveLast
+  fetch.mockImplementationOnce(url => respond(url))
+    .mockResolvedValueOnce({ok:false})
+    .mockResolvedValueOnce(ok({generation:"new"}))
+    .mockResolvedValueOnce(ok({generation:"g",population:134}))
+    .mockImplementationOnce(() => new Promise(resolve => { resolveLast=resolve }))
+    .mockImplementation(url => respond(url))
+  mount("/achievements/old-friends")
+  await waitFor(() => expect(screen.getAllByText("Retry achievements")).toHaveLength(3))
+  const signal=fetch.mock.calls[4][1].signal
+  fireEvent.click(screen.getAllByText("Retry achievements")[0])
+  expect(signal.aborted).toBe(true)
+  await act(async () => resolveLast(respond("/levels?level=33")))
+  expect(await screen.findByText("Level 38")).toBeVisible()
+  expect(document.querySelectorAll(".ach-step")).toHaveLength(38)
 })
 
 it("supports public, unearned and signed-in viewers", async () => {
-  fetch.mockImplementation(respond)
+  fetch.mockImplementation(url => respond(url,1))
   mount("/achievements/old-friends")
   expect(await screen.findByText("You · Unearned")).toBeVisible()
+  expect(document.querySelectorAll(".ach-step")).toHaveLength(1)
   cleanup()
   auth.user = {username:"Bob"}
+  fetch.mockImplementation(url => respond(url))
   mount("/achievements/old-friends?level=8")
   expect(await screen.findByText("You · Level 2")).toBeVisible()
   expect(screen.getByText("4 of 123 players")).toBeVisible()

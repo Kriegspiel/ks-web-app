@@ -8,6 +8,12 @@ export function useObservedGame(game, status) {
   return active.current === game
 }
 
+export async function fetchAchievements(path, signal) {
+  const response = await fetch("/api" + path, { signal })
+  if (!response.ok) throw Error()
+  return response.json()
+}
+
 // The game stream closes at completion. A pending archive can finish a little later.
 export function useAchievements(path, poll = false) {
   const [response, setResponse] = useState({})
@@ -18,9 +24,7 @@ export function useAchievements(path, poll = false) {
     let count = 0
     async function load() {
       try {
-        const res = await fetch("/api" + path, { signal: controller.signal })
-        if (!res.ok) throw Error()
-        const data = await res.json()
+        const data = await fetchAchievements(path, controller.signal)
         if (data.status === "pending") throw Error()
         if (!controller.signal.aborted) setResponse({ path, data })
       } catch {

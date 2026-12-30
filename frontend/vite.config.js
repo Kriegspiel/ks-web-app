@@ -45,7 +45,7 @@ export default defineConfig({
   plugins: [react(), badges],
   build: {
     minify: "terser",
-    terserOptions: { compress: { passes: 2 } },
+    terserOptions: { compress: { passes: 3 } },
     // Let browsers cache the board SVGs apart from the main JS and the achievement artwork.
     assetsInlineLimit: 0,
     manifest: true,
