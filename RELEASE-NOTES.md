@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.13 — Smaller game and tournament codes
+
+Game and tournament codes now take up less space beside names and titles. The full tap target and copy confirmation stay the same.
+
 ## 1.7.12 — Arena hosts and copy buttons
 
 Click the host’s name on an Arena page to open their profile. Game and tournament codes now share one compact button with a copy icon and clear feedback.
