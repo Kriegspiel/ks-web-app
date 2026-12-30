@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.10 — Profile achievements
+
+Removed the horizontal line between the achievement description and rarity percentage on player profiles.
+
 ## 1.7.9 — All achievement levels
 
 Each achievement now shows one continuous ladder from level 1 through the highest level reached. Scroll or jump to a level to see its rarity and select it to see who earned it.
