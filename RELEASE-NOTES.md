@@ -1,5 +1,11 @@
 # Release Notes
 
+## 1.7.31 — Material for spectators
+
+Below the watch board, follow captures and remaining pieces as you step through the moves. Cincinnati, RAND and Wild 16 also show pawn counts. In CrazyKrieg, you can see both players’ reserves.
+
+After the game, **Review game** opens the full game review page. Once the replay is ready, the link also works offline in the same tab.
+
 ## 1.7.30 — From live game to replay
 
 When a game ends, the watch page shows the result, both players’ ratings and any achievements they earned. Select **Review game** to replay the moves from either side or the referee’s view. Once loaded, the replay works offline in the same tab.

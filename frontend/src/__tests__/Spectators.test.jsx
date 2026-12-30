@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { PublicGames, SpectatorControls } from "../components/Spectators"
+import { ReplayLayout } from "../pages/FinishedWatch"
+import ReviewPage from "../pages/Review"
 import WatchPage from "../pages/WatchPage"
 import { buildCampaignVisitPayload } from "../attribution"
 
@@ -35,7 +37,12 @@ const archive = {
 }
 function watch() {
   return render(<MemoryRouter initialEntries={["/game/ABC234/watch#token"]}>
-    <Routes><Route path="/game/:gameCode/watch" element={<WatchPage />} /></Routes>
+    <Routes>
+      <Route path="/game/:gameCode" element={<ReplayLayout />}>
+        <Route path="watch" element={<WatchPage />} />
+        <Route path="review" element={<ReviewPage />} />
+      </Route>
+    </Routes>
   </MemoryRouter>)
 }
 beforeEach(() => {
@@ -300,7 +307,70 @@ describe("spectator access", () => {
     revoke(send({ status: "off" }))
     await tick()
     expect(screen.queryByRole("grid")).toBeNull()
+    expect(screen.queryByLabelText("Remaining piece status")).toBeNull()
     expect(screen.getByText(/Spectating is off/)).toBeInTheDocument()
+  })
+
+  it.each(["cincinnati", "rand", "wild16"])("tracks captures at the exact attempt in %s across views", async rule_variant => {
+    const before = { ...position.boards, full: "4k3/8/8/3p4/4P3/8/8/4K3" }
+    const boards = { ...position.boards, full: "4k3/8/8/3P4/8/8/8/4K3" }
+    const moves = [
+      { ply: 1, color: "white", uci: "e4f5", move_done: false, answer: { main: "ILLEGAL_MOVE" }, replay_fen: before },
+      { ply: 2, color: "white", uci: "e4d5", move_done: true, replay_fen: boards,
+        answer: { main: "CAPTURE_DONE", capture_square: "d5", captured_piece_announcement: "pawn" } },
+    ]
+    next({ ...position, moves, boards, rule_variant, turn: "black" })
+    watch()
+    await tick()
+    const boxes = within(screen.getByLabelText("Spectator board")).getByLabelText("Remaining piece status")
+    const click = name => fireEvent.click(screen.getByRole("button", { name }))
+    expect(boxes).toHaveTextContent("Black pieces remain: 1")
+    expect(boxes).toHaveTextContent("Black pieces captured: 1")
+    expect(boxes).toHaveTextContent("Black pawns remain: 0")
+    expect(boxes).toHaveTextContent("Black pawns captured: 1")
+    fireEvent.click(screen.getByRole("tab", { name: "Black" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Black bottom" }))
+    expect(boxes).toHaveTextContent("White pieces remain: 2")
+    expect(boxes).toHaveTextContent("White pawns remain: 1")
+    click(/White, Attempt 1/)
+    expect(boxes).toHaveTextContent("Black pieces remain: 2")
+    expect(boxes).toHaveTextContent("Black pawns remain: 1")
+    expect(boxes).toHaveTextContent("Black pawns captured: 0")
+    click("Starting position")
+    expect(boxes).toHaveTextContent("White pieces remain: 16")
+    expect(boxes).toHaveTextContent("Black pawns remain: 8")
+    click("Back to live")
+    expect(boxes).toHaveTextContent("Black pawns captured: 1")
+  })
+
+  it("keeps CrazyKrieg reserves read-only and distinguishes captures, drops and pieces on the board", async () => {
+    const afterCapture = { ...position.boards, full: "4k3/8/8/3R4/8/8/8/4K3[N]" }
+    const afterReply = { ...position.boards, full: "8/4k3/8/3R4/8/8/8/4K3[N]" }
+    const boards = { ...position.boards, full: "8/4k3/8/3R4/2N5/8/8/4K3[]" }
+    const moves = [
+      { ply: 1, color: "white", uci: "d1d5", move_done: true, replay_fen: afterCapture,
+        answer: { main: "CAPTURE_DONE", capture_square: "d5", captured_piece_announcement: "knight" } },
+      { ply: 2, color: "black", uci: "e8e7", move_done: true, replay_fen: afterReply, answer: { main: "REGULAR_MOVE" } },
+      { ply: 3, color: "white", uci: "N@c4", move_done: true, replay_fen: boards, answer: { main: "REGULAR_MOVE" } },
+    ]
+    next({ ...position, rule_variant: "crazykrieg", moves, boards, turn: "black" })
+    watch()
+    await tick()
+    const boxes = screen.getByLabelText("Remaining piece status")
+    const reserve = within(boxes).getByLabelText("White reserve")
+    expect(within(boxes).queryByRole("button")).toBeNull()
+    expect(within(boxes).getByLabelText("Black reserve")).toBeVisible()
+    expect(boxes).not.toHaveTextContent("pawns captured")
+    expect(boxes).toHaveTextContent("White pieces remain: 3")
+    expect(boxes).toHaveTextContent("Black pieces captured: 1")
+    expect(within(reserve).getByLabelText("Knight reserve piece (0)")).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Previous entry" }))
+    expect(within(reserve).getByLabelText("Knight reserve piece (1)")).toBeVisible()
+    expect(boxes).toHaveTextContent("White pieces remain: 2")
+    expect(boxes).toHaveTextContent("Black pieces captured: 1")
+    fireEvent.click(screen.getByRole("button", { name: "Back to live" }))
+    expect(within(reserve).getByLabelText("Knight reserve piece (0)")).toBeVisible()
+    expect(boxes).toHaveTextContent("White pieces remain: 3")
   })
 
   it("pins each attempt while play continues, and follows the newest entry or Back to live", async () => {
@@ -325,6 +395,9 @@ describe("spectator access", () => {
     const button = name => screen.getByRole("button", { name })
     const occupied = square => screen.getByLabelText("Square " + square).querySelector("img")
     const click = name => fireEvent.click(button(name))
+    const material = screen.getByLabelText("Remaining piece status")
+    expect(material).toHaveTextContent("White pieces captured: 0")
+    expect(material).not.toHaveTextContent(/pawns|reserve/)
     expect(screen.getByText("Can-I? No")).toBeInTheDocument()
     expect(screen.getByText("1 pawn try")).toBeInTheDocument()
     expect(occupied("e2")).toBeTruthy()
@@ -433,7 +506,7 @@ describe("spectator access", () => {
     expect(screen.getByText(/no longer live/)).toBeInTheDocument()
   })
 
-  it("replaces live play with a named result, in-place replay, final details and delayed awards", async () => {
+  it("shows the result and delayed awards, then opens the standard review page with the loaded replay", async () => {
     auth.user = { role: "user", username: "Carol" }
     next(position)
     let finish
@@ -465,25 +538,25 @@ describe("spectator access", () => {
     expect(screen.getByText("Knightfall")).toBeVisible()
     expect(loadSvg).toHaveBeenCalledTimes(12)
     expect(screen.getByText(/offline in this tab/)).toBeVisible()
-    // The archive already contains every position. Replaying requires no more API calls.
-    const button = screen.getByRole("button", { name: "Review game" })
-    expect(button).toHaveAttribute("aria-expanded", "false")
-    fireEvent.click(button)
-    expect(button).toHaveAttribute("aria-expanded", "true")
+    const link = screen.getByRole("link", { name: "Review game" })
+    expect(link).toHaveAttribute("href", "/game/ABC234/review")
+    fireEvent.click(link)
+    await tick()
+    expect(screen.getByRole("heading", { name: "Game review" })).toBeVisible()
+    expect(screen.queryByRole("heading", { name: "Bo wins by checkmate" })).toBeNull()
+    expect(screen.queryByRole("link", { name: "Review game" })).toBeNull()
     expect(document.querySelector(".piece__image")).toHaveAttribute("src", "data:image/svg+xml,%3Csvg%2F%3E")
     expect(screen.getByRole("grid")).toBeVisible()
     fireEvent.click(screen.getByRole("button", { name: "Next" }))
     expect(screen.getByLabelText("Replay position counter")).toHaveTextContent("1W/1W")
     fireEvent.click(screen.getByRole("tab", { name: "Black bottom" }))
-    fireEvent.click(screen.getByRole("button", { name: "Hide replay" }))
-    expect(screen.queryByRole("grid")).toBeNull()
-    expect(screen.getByText("Knightfall")).toBeVisible()
+    expect(document.querySelector(".chess-board")).toHaveAttribute("data-orientation", "black")
     await tick(5000)
     expect(getGameReview).toHaveBeenCalledWith("ABC234")
     expect(getGameReview).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       "/api/game/ABC234/watch", "/api/game/ABC234/watch",
-      "/api/game/ABC234/achievements", "/api/game/ABC234/achievements",
+      "/api/game/ABC234/achievements", "/api/game/ABC234/achievements", "/api/game/ABC234/achievements",
     ])
     expect(getGamePublicStatus).not.toHaveBeenCalled()
   })
@@ -502,7 +575,22 @@ describe("spectator access", () => {
     expect(screen.getByText(label)).toBeVisible()
     expect(screen.getByRole("heading", { name: title, level: 1 })).toBeVisible()
     expect(screen.queryByText("Achievements earned")).toBeNull()
-    expect(screen.getByRole("button", { name: "Review game" })).toBeVisible()
+    expect(screen.getByRole("link", { name: "Review game" })).toBeVisible()
+  })
+
+  it("requests a fresh review if the viewer changes during navigation", async () => {
+    auth.user = { role: "user", username: "Carol" }
+    next({ status: "ended" })
+    next({ status: "ready", groups: [] })
+    getGameReview.mockResolvedValueOnce(archive).mockRejectedValueOnce(new Error("Review unavailable"))
+    watch()
+    await tick()
+    auth.user = { role: "guest", username: "Guest" }
+    fireEvent.click(screen.getByRole("link", { name: "Review game" }))
+    await tick()
+    expect(screen.getByRole("alert")).toHaveTextContent("Review unavailable")
+    expect(screen.queryByRole("grid")).toBeNull()
+    expect(getGameReview).toHaveBeenCalledTimes(2)
   })
 
   it("retains the online replay when a piece fails to load and discards late image responses", async () => {
@@ -513,7 +601,8 @@ describe("spectator access", () => {
     const first = watch()
     await tick()
     expect(screen.queryByText(/offline in this tab/)).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Review game" }))
+    fireEvent.click(screen.getByRole("link", { name: "Review game" }))
+    await tick()
     expect(document.querySelector(".piece__image").src).toMatch(/svg$/)
     first.unmount()
 

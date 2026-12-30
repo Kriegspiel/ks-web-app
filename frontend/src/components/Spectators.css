@@ -140,7 +140,7 @@
   flex-direction: column;
   align-items: center;
 }
-.watch-finish-actions button { gap: .65rem; font-weight: 650; }
+.watch-finish-actions :is(button, .button-link) { gap: .65rem; font-weight: 650; }
 .watch-finish-actions a { display: flex; align-items: center; min-height: 44px; }
 @media (max-width: 760px) {
   .watch-finish {
@@ -148,7 +148,7 @@
     gap: 1rem;
   }
   .watch-finish-actions { grid-column: 1 / -1; }
-  .watch-finish-actions button { width: 100%; }
+  .watch-finish-actions :is(button, .button-link) { width: 100%; }
 }
 @media (max-width: 480px) {
   .watch-finish { gap: .7rem; }
@@ -163,6 +163,22 @@
 .watch-heading h1 { margin: 0; font-size: clamp(1.45rem, 2.6vw, 2rem); }
 .watch-heading p { margin: .35rem 0; color: var(--muted); }
 .watch-page .game-clocks { margin-top: .85rem; }
+.watch-page .game-piece-status {
+  width: min(100%, 38rem);
+  justify-self: center;
+  margin-top: .75rem;
+}
+.watch-page .game-piece-status__line {
+  display: flex;
+  justify-content: space-between;
+  gap: .4rem;
+  line-height: 1.4;
+}
+.watch-page .game-piece-status__label { font-weight: 500; }
+.watch-page .game-piece-status__value { font-variant-numeric: tabular-nums; }
+@media (max-width: 440px) {
+  .watch-page .game-piece-status { grid-template-columns: 1fr; }
+}
 
 .watch-page .review-page__stats-card h3 { overflow-wrap: anywhere; }
 .watch-page .review-page__stats-card[data-color] h3::before {

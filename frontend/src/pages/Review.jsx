@@ -1,3 +1,8 @@
+import {
+  emptyReserveSummary, normalizeDropMove, reserveCountForPiece,
+  reserveKeyForPiece, reservePieceFromAnnouncement,
+} from "../utils/reserves"
+import MaterialBoxes, { ReservePieces } from "../components/MaterialBoxes"
 import { GameAwards } from "../components/Achievements"
 import {
   formatCompletedResult as formatResult, formatDuration, formatResultReason,
@@ -8,10 +13,9 @@ import ReviewMoveRows from "../components/ReviewMoveRows"
 import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Link, useParams } from "react-router"
+import { Link, useOutletContext, useParams } from "react-router"
 import GameStats, { PlayerStats } from "../components/GameStats"
 import ChessBoard from "../components/ChessBoard.jsx"
-import { PIECE_ASSETS } from "../components/chessboard"
 import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, overlaysForPlyGroup, pieceAtFenSquare } from "../utils/replayOverlays"
 import { useAuth } from "../hooks/useAuth"
 import { useGameReview } from "../hooks/useGameReview"
@@ -21,14 +25,6 @@ import "./Review.css"
 const REVIEW_MOBILE_BREAKPOINT_PX = 768
 
 const PAWN_CAPTURE_STATS_RULES = new Set(["cincinnati", "wild16", "rand"])
-const DROP_PIECES = ["P", "N", "B", "R", "Q"]
-const DROP_PIECE_LABELS = {
-  P: "Pawn",
-  N: "Knight",
-  B: "Bishop",
-  R: "Rook",
-  Q: "Queen",
-}
 const DEFAULT_CLOCK_BASE_SECONDS = 25 * 60
 const DEFAULT_CLOCK_INCREMENT_SECONDS = 10
 
@@ -54,89 +50,6 @@ function movesUpToPly(moves, group) {
   return moves.filter((move) => Number(move?.ply) <= lastPly)
 }
 
-function emptyReserveSummary() {
-  return { pawns: 0, knights: 0, bishops: 0, rooks: 0, queens: 0 }
-}
-
-function reserveKeyForPiece(piece) {
-  return {
-    P: "pawns",
-    N: "knights",
-    B: "bishops",
-    R: "rooks",
-    Q: "queens",
-  }[String(piece ?? "").trim().toUpperCase()] ?? ""
-}
-
-function reservePieceFromAnnouncement(value) {
-  const normalized = String(value ?? "").trim().toUpperCase()
-  return {
-    PAWN: "P",
-    KNIGHT: "N",
-    BISHOP: "B",
-    ROOK: "R",
-    QUEEN: "Q",
-  }[normalized] ?? ""
-}
-
-function normalizeDropMove(uci) {
-  const match = String(uci ?? "").trim().match(/^([pnbrq])@([a-h][1-8])$/i)
-  if (!match) {
-    return null
-  }
-
-  return {
-    piece: match[1].toUpperCase(),
-    square: match[2].toLowerCase(),
-  }
-}
-
-function reserveCountForPiece(reserve, piece) {
-  const key = reserveKeyForPiece(piece)
-  return key ? reserve?.[key] ?? 0 : 0
-}
-
-function reserveAssetKey(piece, color) {
-  return color === "black" ? piece.toLowerCase() : piece
-}
-
-function replayReserveStatus({ moves, selectedPlyGroup, ruleVariant }) {
-  const reserves = {
-    white: emptyReserveSummary(),
-    black: emptyReserveSummary(),
-  }
-
-  if (ruleVariant !== "crazykrieg") {
-    return reserves
-  }
-
-  movesUpToPly(moves, selectedPlyGroup).forEach((move) => {
-    if (!move?.move_done) {
-      return
-    }
-
-    const color = move.color === "black" ? "black" : "white"
-    const dropMove = normalizeDropMove(move.uci)
-    if (dropMove) {
-      const reserveKey = reserveKeyForPiece(dropMove.piece)
-      reserves[color][reserveKey] = Math.max(0, reserves[color][reserveKey] - 1)
-      return
-    }
-
-    if (!reviewLog.isCaptureAnnouncement(move?.answer?.main)) {
-      return
-    }
-
-    const reservePiece = reservePieceFromAnnouncement(move?.answer?.captured_piece_announcement)
-    const reserveKey = reserveKeyForPiece(reservePiece)
-    if (reserveKey) {
-      reserves[color][reserveKey] += 1
-    }
-  })
-
-  return reserves
-}
-
 function countPiecesInFen(fen) {
   if (typeof fen !== "string" || !fen.trim()) {
     return null
@@ -150,79 +63,66 @@ function countPiecesInFen(fen) {
     return null
   }
 
-  const counts = { white: 0, black: 0 }
-  for (const char of boardPart) {
-    if (!/[pnbrqk]/i.test(char)) {
-      continue
-    }
-    if (char === char.toUpperCase()) {
-      counts.white += 1
-    } else {
-      counts.black += 1
-    }
+  const counts = {
+    white: { piecesRemaining: 0, pawnsRemaining: 0 },
+    black: { piecesRemaining: 0, pawnsRemaining: 0 },
   }
-
+  for (const char of boardPart) {
+    if (!/[pnbrqk]/i.test(char)) continue
+    const side = char === char.toUpperCase() ? counts.white : counts.black
+    side.piecesRemaining += 1
+    if (char.toLowerCase() === "p") side.pawnsRemaining += 1
+  }
   return counts
 }
 
-function replayMaterialStatus({ moves, selectedPlyGroup, ruleVariant, fullFen }) {
-  const selectedMoves = movesUpToPly(moves, selectedPlyGroup)
-  const fallbackPieces = { white: 16, black: 16 }
-  const pawnsCaptured = { white: 0, black: 0 }
-
-  selectedMoves.forEach((move) => {
-    if (!move?.move_done || !reviewLog.isCaptureAnnouncement(move?.answer?.main)) {
-      return
+function replayMaterialStatus({ moves, ply, ruleVariant, fullFen }) {
+  const board = countPiecesInFen(fullFen)
+  const showPawns = PAWN_CAPTURE_STATS_RULES.has(ruleVariant)
+  const reserves = ruleVariant === "crazykrieg" ? { white: emptyReserveSummary(), black: emptyReserveSummary() } : null
+  const material = {}
+  for (const color of ["white", "black"]) {
+    material[color] = {
+      piecesRemaining: board?.[color].piecesRemaining ?? 16,
+      piecesCaptured: 0,
+      pawnsRemaining: showPawns && board ? board[color].pawnsRemaining : null,
+      pawnsCaptured: showPawns ? 0 : null,
     }
-
-    const capturedColor = move.color === "black" ? "white" : "black"
-    fallbackPieces[capturedColor] = Math.max(0, fallbackPieces[capturedColor] - 1)
-
-    if (String(move?.answer?.captured_piece_announcement ?? "").trim().toUpperCase() === "PAWN") {
-      pawnsCaptured[capturedColor] += 1
-    }
-  })
-
-  const fenPieces = countPiecesInFen(fullFen) ?? fallbackPieces
-  const showPawnCaptures = PAWN_CAPTURE_STATS_RULES.has(String(ruleVariant ?? ""))
-
-  return {
-    white: {
-      piecesRemaining: fenPieces.white,
-      pawnsCaptured: showPawnCaptures ? pawnsCaptured.white : null,
-    },
-    black: {
-      piecesRemaining: fenPieces.black,
-      pawnsCaptured: showPawnCaptures ? pawnsCaptured.black : null,
-    },
   }
+
+  // A drop returns a piece to the board without undoing an earlier capture.
+  for (const move of moves) {
+    if (move.ply > ply) break
+    if (!move.move_done) continue
+    const reserve = reserves?.[move.color]
+    const drop = reserve && normalizeDropMove(move.uci)
+    if (drop) {
+      const key = reserveKeyForPiece(drop.piece)
+      reserve[key] = Math.max(0, reserve[key] - 1)
+      continue
+    }
+    if (!reviewLog.isCaptureAnnouncement(move.answer?.main)) continue
+    const side = move.color === "black" ? material.white : material.black
+    const piece = reservePieceFromAnnouncement(move.answer.captured_piece_announcement)
+    side.piecesCaptured += 1
+    if (!board) side.piecesRemaining = Math.max(0, side.piecesRemaining - 1)
+    if (showPawns && piece === "P") side.pawnsCaptured += 1
+    if (reserve && piece) reserve[reserveKeyForPiece(piece)] += 1
+  }
+  return { material, reserves }
 }
 
-function ReviewReservePieces({ color, reserve, pieces = PIECE_ASSETS }) {
-  const hasReserve = DROP_PIECES.some((piece) => reserveCountForPiece(reserve, piece) > 0)
+export function ReplayMaterial({ moves, ply, fullFen, ruleVariant, pieces, watch = false }) {
+  const { material, reserves } = useMemo(
+    () => replayMaterialStatus({ moves, ply, fullFen, ruleVariant }),
+    [moves, ply, fullFen, ruleVariant],
+  )
 
   return (
-    <div className="review-page__reserve">
-      <span className="review-page__piece-label">{color === "black" ? "Black" : "White"} reserve:</span>
-      <div className="review-page__reserve-pieces" aria-label={`${color === "black" ? "Black" : "White"} reserve`}>
-        {DROP_PIECES.map((piece) => {
-          const count = reserveCountForPiece(reserve, piece)
-
-          return (
-            <div
-              key={piece}
-              className="review-page__reserve-piece"
-              aria-label={`${DROP_PIECE_LABELS[piece]} reserve piece (${count})`}
-              title={`${DROP_PIECE_LABELS[piece]} · ${count}`}
-            >
-              <img src={pieces[reserveAssetKey(piece, color)]} alt="" draggable="false" />
-              <span>{count}</span>
-            </div>
-          )
-        })}
-      </div>
-      {!hasReserve ? <span className="review-page__reserve-empty">empty</span> : null}
-    </div>
+    <MaterialBoxes material={material} detailed={watch} label={watch ? "Remaining piece status" : "Replay material status"}
+      renderReserve={reserves ? color => (
+        <ReservePieces pieces={pieces} color={color} reserve={reserves[color]} />
+      ) : null} />
   )
 }
 
@@ -347,12 +247,11 @@ export const __reviewPageInternals = Object.freeze({
   replayClockRemaining,
   replayClockSettings,
   replayMaterialStatus,
-  replayReserveStatus,
   reserveCountForPiece,
   reserveKeyForPiece,
   reservePieceFromAnnouncement,
   ReviewMoveRows,
-  ReviewReservePieces,
+  ReservePieces,
   secondsBetween,
   scrollReviewLogElement,
 })
@@ -366,7 +265,8 @@ export default function ReviewPage() {
 function GameReview({ gameRef }) {
   const { user } = useAuth()
 
-  const { review, error } = useGameReview(gameRef)
+  const prepared = useOutletContext()?.prepared
+  const { review, error, pieces } = useGameReview(gameRef, false, prepared)
   const signedInAs = user?.username ?? user?.email ?? "player"
 
   return (
@@ -387,31 +287,28 @@ function GameReview({ gameRef }) {
       {!review && !error ? <p className="review-page__notice">Loading transcript…</p> : null}
       {error ? <p className="auth-error" role="alert">{error}</p> : null}
 
-      {review && <ReviewContent gameRef={gameRef} review={review} />}
+      {review && <ReviewBoard transcript={review.transcript} game={review.game} pieces={pieces} />}
+      {review?.game && <ReviewStats gameRef={gameRef} game={review.game} />}
     </main>
   )
 }
 
-export function ReviewContent({ gameRef, review, showBoard = true, pieces }) {
+export function ReviewStats({ gameRef, game }) {
   const { user } = useAuth()
-  const { game, transcript } = review
   return (
     <>
-      {showBoard && <ReviewBoard transcript={transcript} game={game} pieces={pieces} />}
-      {game && (
-        <GameStats code={game.game_code ?? gameRef} ruleVariant={game.rule_variant} details={[
-          ["Result", formatResult(game.result)],
-          ["Started", <Timestamp key="started" value={game.created_at} />],
-          ["Finished", <Timestamp key="finished" value={game.updated_at} />],
-          ["Duration", formatDuration(game.created_at, game.updated_at)],
-        ]}>
-          {["white", "black"].map(color => (
-            <PlayerStats key={color} color={color} player={game[color]}
-              ratings={normalizeRatings(game[color])} atGame={snapshotRatingsForColor(game, color)} />
-          ))}
-        </GameStats>
-      )}
-      {game && <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} />}
+      <GameStats code={game.game_code ?? gameRef} ruleVariant={game.rule_variant} details={[
+        ["Result", formatResult(game.result)],
+        ["Started", <Timestamp key="started" value={game.created_at} />],
+        ["Finished", <Timestamp key="finished" value={game.updated_at} />],
+        ["Duration", formatDuration(game.created_at, game.updated_at)],
+      ]}>
+        {["white", "black"].map(color => (
+          <PlayerStats key={color} color={color} player={game[color]}
+            ratings={normalizeRatings(game[color])} atGame={snapshotRatingsForColor(game, color)} />
+        ))}
+      </GameStats>
+      <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} />
     </>
   )
 }
@@ -651,23 +548,6 @@ function ReviewBoard({ transcript, game, pieces }) {
   )
   const counterLabel = reviewLog.formatPerspectiveLabel(selectedPlyGroup)
   const maxCounterLabel = finalGroup ? reviewLog.formatPerspectiveLabel(finalGroup) : "0W"
-  const replayMaterial = useMemo(
-    () => replayMaterialStatus({
-      moves,
-      selectedPlyGroup,
-      ruleVariant: game?.rule_variant,
-      fullFen: fullBoardFen,
-    }),
-    [fullBoardFen, game?.rule_variant, moves, selectedPlyGroup],
-  )
-  const replayReserves = useMemo(
-    () => replayReserveStatus({
-      moves,
-      selectedPlyGroup,
-      ruleVariant: game?.rule_variant,
-    }),
-    [game?.rule_variant, moves, selectedPlyGroup],
-  )
   const replayClock = useMemo(
     () => replayClockRemaining({
       moves,
@@ -677,7 +557,6 @@ function ReviewBoard({ transcript, game, pieces }) {
     }),
     [game?.created_at, game?.time_control, moves, selectedPlyGroup],
   )
-  const isCrazyKrieg = game?.rule_variant === "crazykrieg"
 
   function goToPly(index) {
     setIsPlaying(false)
@@ -765,38 +644,7 @@ function ReviewBoard({ transcript, game, pieces }) {
                 <strong className="review-page__clock-time">{formatClock(replayClock.black)}</strong>
               </div>
             </div>
-            <section className="review-page__piece-status" aria-label="Replay material status">
-              <div className="review-page__piece-side" aria-label="White material view">
-                <p className="review-page__piece-line">
-                  <span className="review-page__piece-label">Black pieces remain:</span>{" "}
-                  <span className="review-page__piece-value">{replayMaterial.black.piecesRemaining}</span>
-                </p>
-                {replayMaterial.black.pawnsCaptured !== null ? (
-                  <p className="review-page__piece-line">
-                    <span className="review-page__piece-label">Black pawns captured:</span>{" "}
-                    <span className="review-page__piece-value">{replayMaterial.black.pawnsCaptured}</span>
-                  </p>
-                ) : null}
-                {isCrazyKrieg ? (
-                  <ReviewReservePieces pieces={pieces} color="white" reserve={replayReserves.white} />
-                ) : null}
-              </div>
-              <div className="review-page__piece-side" aria-label="Black material view">
-                <p className="review-page__piece-line">
-                  <span className="review-page__piece-label">White pieces remain:</span>{" "}
-                  <span className="review-page__piece-value">{replayMaterial.white.piecesRemaining}</span>
-                </p>
-                {replayMaterial.white.pawnsCaptured !== null ? (
-                  <p className="review-page__piece-line">
-                    <span className="review-page__piece-label">White pawns captured:</span>{" "}
-                    <span className="review-page__piece-value">{replayMaterial.white.pawnsCaptured}</span>
-                  </p>
-                ) : null}
-                {isCrazyKrieg ? (
-                  <ReviewReservePieces pieces={pieces} color="black" reserve={replayReserves.black} />
-                ) : null}
-              </div>
-            </section>
+            <ReplayMaterial moves={moves} ply={ply} fullFen={fullBoardFen} ruleVariant={game?.rule_variant} pieces={pieces} />
           </div>
         </section>
 
