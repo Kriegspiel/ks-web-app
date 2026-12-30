@@ -327,6 +327,16 @@ it("counts down to matchmaking close and explains the Arena in plain language", 
   expect(rules).not.toHaveTextContent(/gold|silver|bronze|W–D–L|F shows/i)
 })
 
+it("links only the host name to the player profile without carrying over the invitation", async () => {
+  current = { ...row, phase: "upcoming", private: true, organizer: "fil" }
+  page()
+  const host = await screen.findByRole("link", { name: "fil" })
+  expect(host).toHaveAttribute("href", "/user/fil")
+  expect(host.parentElement).toHaveTextContent("Hosted by fil · Private · Humans only")
+  fireEvent.click(host)
+  expect(await screen.findByText("/user/fil")).toBeInTheDocument()
+})
+
 it("copies only the code on a private Arena page and keeps invitation sharing separate", async () => {
   current = { ...row, owner: true, private: true, invitation: "secret" }
   page()
