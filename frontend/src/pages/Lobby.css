@@ -350,8 +350,8 @@
   font-weight: 700;
   line-height: 1.22;
 }
-.lobby-open-game__opponent a {
-  font-weight: inherit;
+.lobby-page .lobby-player-link {
+  font-weight: 700;
   text-underline-offset: 0.15rem;
 }
 .lobby-open-game__details {

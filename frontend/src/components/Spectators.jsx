@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { formatRuleVariant } from "../utils/rules"
 import { spectatorRequest } from "../services/spectators"
+import { userApi } from "../services/api"
+import LobbyPlayerLink from "./LobbyPlayerLink"
 import "./Spectators.css"
 
 const modes = { off: "Off", approval: "Both approve", link: "Anyone with the link", public: "Public" }
@@ -56,14 +58,40 @@ function useSpectatorSettings(path) {
   return { data, error, saving, update }
 }
 
-export function PublicGames() {
+export function PublicGames({ botUsernames, viewer }) {
   const { data, error } = useSpectatorSettings("public/live")
+  const checked = useRef(new Set())
+  const [unlistedBots, setUnlistedBots] = useState([])
+
+  // The public feed gives names only. The challenge catalog can omit offline bots.
+  useEffect(() => {
+    if (!data || !botUsernames) return
+    for (const { white, black } of data) {
+      for (const name of [white, black]) {
+        const key = name.toLowerCase()
+        if (key === viewer?.username || botUsernames.has(key) || checked.current.has(key)) continue
+        checked.current.add(key)
+        userApi.getProfile(name).then(profile => {
+          if (profile.role === "bot") setUnlistedBots(previous => [...previous, key])
+        }).catch(() => {
+          // A missing profile must not block watching or trigger a retry on every poll.
+        })
+      }
+    }
+  }, [data, botUsernames, viewer])
+
+  const bots = new Set([...(botUsernames ?? []), ...unlistedBots])
   return (
     <div className="public-games">
       <h2>Public games</h2>
       {error ? <p>Unable to refresh public games.</p> : data?.length ? data.map(game => (
         <div key={game.game_code} className="spectator-row">
-          <div><strong>{game.white} vs {game.black}</strong> · {formatRuleVariant(game.rule_variant)}</div>
+          <div>
+            <LobbyPlayerLink username={game.white} botUsernames={bots} />
+            {" vs "}
+            <LobbyPlayerLink username={game.black} botUsernames={bots} />
+            {" · "}{formatRuleVariant(game.rule_variant)}
+          </div>
           <Link className="button-link button-link--primary" to={`/game/${game.game_code}/watch`}
             aria-label={`Watch ${game.white} vs ${game.black}`}>Watch</Link>
         </div>

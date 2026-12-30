@@ -1,6 +1,7 @@
 import { TournamentCreation, TournamentSchedule, EventRows } from "./TournamentLists"
 import { tournamentRequest, useTournamentFeed } from "../services/tournaments"
 import { PublicGames } from "../components/Spectators"
+import LobbyPlayerLink from "../components/LobbyPlayerLink"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import {
@@ -30,6 +31,7 @@ const MY_GAMES_POLL_MS = 10000
 const LOBBY_STATS_POLL_MS = 10000
 const LOBBY_TOAST_DURATION_MS = 5200
 const LOBBY_TOAST_ACTION_DURATION_MS = 7200
+const EMPTY_BOTS = []
 const ACTIVE_STATES = new Set(["active"])
 const RULES_URL = "https://kriegspiel.org/rules"
 const DEFAULT_RULE_VARIANT = "berkeley_any"
@@ -338,22 +340,6 @@ function BotTierPicker({ bots, selectedBotId, isBotAvailable, onChange, onUnavai
 }
 /* v8 ignore stop -- @preserve */
 
-function renderCreatorLink(game, botUsernames) {
-  const username = String(game?.created_by || "").trim()
-  if (!username) {
-    return "Unknown"
-  }
-
-  const isBot = game?.created_by_role === "bot" || botUsernames.has(username.toLowerCase())
-
-  return (
-    <Link to={`/user/${username}`}>
-      {username}
-      {isBot ? " (bot)" : ""}
-    </Link>
-  )
-}
-
 function isOwnOpenGame(game, username) {
   return String(game?.created_by || "").trim().toLowerCase() === String(username || "").trim().toLowerCase()
 }
@@ -430,7 +416,8 @@ export default function LobbyPage() {
   const [waitingGameId, setWaitingGameId] = useState(null)
   const [opponentType, setOpponentType] = useState("human")
   const [ruleVariant, setRuleVariant] = useState(readPreferredRuleVariant)
-  const [bots, setBots] = useState([])
+  const [botCatalog, setBotCatalog] = useState(null)
+  const bots = botCatalog ?? EMPTY_BOTS
   const [botsError, setBotsError] = useState("")
   const [selectedBotId, setSelectedBotId] = useState("")
   const [openGames, setOpenGames] = useState([])
@@ -556,10 +543,10 @@ export default function LobbyPage() {
     try {
       const response = await getBots()
       const available = Array.isArray(response?.bots) ? response.bots : []
-      setBots(available)
+      setBotCatalog(available)
       setBotsError("")
     } catch (error) {
-      setBots([])
+      setBotCatalog([])
       setBotsError(error?.message ?? "Unable to load bots right now.")
     }
   }, [])
@@ -983,7 +970,7 @@ export default function LobbyPage() {
                     onClick={ownOpenGame ? undefined : (event) => handleOpenGameRowClick(event, game)}
                   >
                     <div className="lobby-open-game__opponent">
-                      {renderCreatorLink(game, botUsernames)}
+                      <LobbyPlayerLink username={game.created_by} role={game.created_by_role} botUsernames={botUsernames} />
                       <button
                         type="button"
                         className="lobby-open-game__code-button"
@@ -1070,7 +1057,7 @@ export default function LobbyPage() {
           </div>
         ) : null}
         <div className="lobby-columns lobby-public">
-          <PublicGames />
+          <PublicGames botUsernames={botCatalog ? botUsernames : null} viewer={user} />
           <div className="public-games"><h2>Live tournaments</h2>
             {live.length ? <EventRows events={live} /> : <p>No live public tournaments.</p>}
           </div>
