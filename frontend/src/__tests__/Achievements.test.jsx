@@ -50,8 +50,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const styles = readFileSync(resolve(import.meta.dirname, "../components/Achievements.css"), "utf8")
+
+it("shows profile rarity without a divider below the achievement description", () => {
+  const rules = styles.match(/\.ach-detail b\s*\{[^}]+\}/g)
+  expect(rules).not.toBeNull()
+  for (const rule of rules) expect(rule).not.toMatch(/\bborder(?:-top)?\s*:/)
+})
+
 it("leaves room for long level numbers and the native stepper on narrow screens", () => {
-  const styles = readFileSync(resolve(import.meta.dirname, "../components/Achievements.css"), "utf8")
   expect(styles).toContain("html:has(.ach-controls) { scroll-behavior: auto; }")
   const phone = styles.split("@media (max-width: 570px)")[1]
   const field = phone.match(/\.ach-controls input\s*\{([^}]+)\}/)[1]
