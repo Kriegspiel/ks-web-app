@@ -176,6 +176,10 @@ describe("LobbyPage", () => {
     expect(openListRule).toContain("gap: 0;")
     expect(openRowRule).toContain("padding: 16px 12px;")
     expect(openRowRule).toContain("border-radius: 0;")
+    expect(openRowRule).toContain("flex-wrap: wrap;")
+    const opponent = css.match(/\.lobby-open-game__opponent\s*\{([^}]+)\}/)[1]
+    expect(opponent).toContain("flex-basis: 100%;")
+    expect(opponent).toContain("flex-wrap: wrap;")
     const openBandExtension = css.match(/\.lobby-card--listings::before\s*\{([^}]+)\}/)[1]
     expect(openBandExtension).toContain("bottom: -1rem;")
     expect(openBandExtension).not.toMatch(/(?:margin|padding)(?:-[a-z]+)?:/)
@@ -396,7 +400,7 @@ describe("LobbyPage", () => {
     expect(within(openGames[1]).getByText("SECOND2")).toBeInTheDocument()
   })
 
-  it("keeps_the_open_game_code_and_join_action_together_without_a_timestamp", async () => {
+  it("places_the_copyable_code_after_the_opponent_and_join_beside_the_game_details", async () => {
     mockApi.getOpenGames.mockResolvedValue({
       games: [
         {
@@ -411,23 +415,20 @@ describe("LobbyPage", () => {
 
     renderPage()
 
-    expect(await screen.findByRole("link", { name: "randobotany (bot)" })).toHaveAttribute("href", "/user/randobotany")
-    expect(screen.getByText("Rules: Wild 16")).toHaveClass("lobby-open-game__rules")
-    expect(screen.getByText("Color: black")).toHaveClass("lobby-open-game__color")
-
-    const openGame = (await screen.findAllByRole("listitem"))[0]
-    expect(within(openGame).getByText("ABCD23")).toHaveClass("lobby-open-game__code")
-    expect(within(openGame).getByRole("button", { name: "Copy game code ABCD23" })).toBeInTheDocument()
-
-    const text = openGame.textContent
-    expect(text.indexOf("randobotany (bot)")).toBeLessThan(text.indexOf("Rules: Wild 16"))
-    expect(text.indexOf("Rules: Wild 16")).toBeLessThan(text.indexOf("Color: black"))
-    expect(text.indexOf("Color: black")).toBeLessThan(text.indexOf("ABCD23"))
-    expect(text).not.toMatch(/2026-04-03|23:59|UTC/)
-    const join = within(openGame).getByRole("button", { name: "Join" })
+    const opponent = await screen.findByRole("link", { name: "randobotany (bot)" })
+    expect(opponent).toHaveAttribute("href", "/user/randobotany")
+    const openGame = opponent.closest("li")
     const copy = within(openGame).getByRole("button", { name: "Copy game code ABCD23" })
-    expect(copy.parentElement).toBe(join.parentElement)
-    expect(copy.nextElementSibling).toBe(join)
+    expect(opponent.nextElementSibling).toBe(copy)
+    expect(within(copy).getByText("ABCD23")).toHaveClass("lobby-open-game__code")
+
+    const rules = within(openGame).getByText("Rules: Wild 16")
+    const color = within(openGame).getByText("Color: black")
+    const join = within(openGame).getByRole("button", { name: "Join" })
+    expect(copy.parentElement.nextElementSibling).toBe(rules.parentElement)
+    expect(rules.nextElementSibling).toBe(color)
+    expect(rules.parentElement.nextElementSibling).toContainElement(join)
+    expect(openGame.textContent).not.toMatch(/2026-04-03|23:59|UTC/)
   })
 
   it("only_makes_open_games_scrollable_from_the_fifth_game", async () => {

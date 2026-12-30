@@ -982,16 +982,8 @@ export default function LobbyPage() {
                     className={ownOpenGame ? undefined : "is-joinable"}
                     onClick={ownOpenGame ? undefined : (event) => handleOpenGameRowClick(event, game)}
                   >
-                    <div className="lobby-open-game">
-                      <div className="lobby-open-game__opponent">
-                        {renderCreatorLink(game, botUsernames)}
-                      </div>
-                      <div className="lobby-open-game__rules">
-                        Rules: {formatRuleVariant(game.rule_variant)}
-                      </div>
-                      {game.available_color ? <div className="lobby-open-game__color">Color: {game.available_color}</div> : null}
-                    </div>
-                    <div className="lobby-list__actions">
+                    <div className="lobby-open-game__opponent">
+                      {renderCreatorLink(game, botUsernames)}
                       <button
                         type="button"
                         className="lobby-open-game__code-button"
@@ -1004,6 +996,14 @@ export default function LobbyPage() {
                           <path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" />
                         </svg>
                       </button>
+                    </div>
+                    <div className="lobby-open-game__details">
+                      <div className="lobby-open-game__rules">
+                        Rules: {formatRuleVariant(game.rule_variant)}
+                      </div>
+                      {game.available_color ? <div className="lobby-open-game__color">Color: {game.available_color}</div> : null}
+                    </div>
+                    <div className="lobby-list__actions">
                       {ownOpenGame ? (
                         <>
                           <Link className="button-link" to={gamePagePath(game)}>Open</Link>

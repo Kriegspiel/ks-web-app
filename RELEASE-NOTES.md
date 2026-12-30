@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.5 — Compact open games
+
+Each open game shows its copyable code immediately after the opponent’s name. Join sits beside the rules and color, moving below them only when the row is too narrow.
+
 ## 1.7.4 — Shared Lobby listings
 
 Open games and Live tournaments now start side by side in one shaded section below the creation forms. Each open game shows the opponent, rules, available color and a copyable code. The Join label stays on one line. Tournament schedules still show UTC and local time.
