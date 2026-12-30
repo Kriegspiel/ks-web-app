@@ -216,14 +216,16 @@
 }
 .ach-summary b { font-size: 1.7rem; }
 .ach-summary span { color: #dfe6fa; }
+/* Refocusing the jump field must not animate through thousands of levels. */
+html:has(.ach-controls) { scroll-behavior: auto; }
 .ach-controls { align-items: center; justify-content: space-between; margin: 1.35rem 0 .3rem; }
 .ach-controls h2 { font-size: 1.3rem; font-weight: 700; }
 .ach-controls form { display: flex; }
 .ach-controls :is(input, button), .ach-players button { width: auto; min-height: 40px; padding: .35rem .7rem; }
-.ach-controls input { width: 6em; text-align: center; border-inline: none; }
+.ach-controls input { width: 6em; text-align: center; border-right: none; }
 .ach-controls button { font-size: 1.15rem; }
 .ach-controls button[type=submit] { font-size: .82rem; }
-.ach-sub { margin-top: .55rem; }
+.ach-sub { margin-top: .55rem; text-wrap: balance; }
 .ach-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 23% 25%;
@@ -235,6 +237,11 @@
 }
 .ach-columns span:first-child { text-align: left; font-weight: 700; position: relative; }
 .ach-head { font-weight: 700; font-size: .8rem; color: var(--muted); }
+/* Eight rows with a 66px button and a 1px divider reserve the scroll range. */
+.ach-waiting {
+  min-height: calc(8 * 67px);
+  background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px 67px);
+}
 .ach-step { border-top: 1px solid var(--border); position: relative; }
 .ach-step button.ach-columns { border: 0; background: transparent; min-height: 66px; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }

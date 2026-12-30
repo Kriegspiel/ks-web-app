@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router"
 import { badge } from "../../../../ks-content/binary/achievements/render.mjs"
 import library from "../../../../ks-content/binary/achievements/manifest.json"
 import { useAuth } from "../hooks/useAuth"
-import { rarity, useAchievements } from "../hooks/useAchievements"
+import { fetchAchievements, rarity, useAchievements } from "../hooks/useAchievements"
 import "./Achievements.css"
 
 const base = import.meta.env.BADGE_ROOT
@@ -145,22 +145,88 @@ function Earners({ path }) {
 
 function Ladder({ id }) {
   const { user } = useAuth()
-  const [query, setQuery] = useSearchParams()
+  const [query] = useSearchParams()
   const profile = query.get("username")
-  const name = profile || user?.username || ""
+  const username = profile || user?.username || ""
   const path = "/achievements/" + encodeURIComponent(id) + "/levels"
-  const state = useAchievements(path + "?" + new URLSearchParams({ username: name, level: query.get("level") || 0 }))
+  const url = path + "?username=" + encodeURIComponent(username) + "&level="
+  // Keep the first response mounted when a row changes the shareable URL.
+  const [entry] = useState(encodeURIComponent(query.get("level") || 0))
+  const state = useAchievements(url + entry)
+  if (!state.data) return <Status state={state} />
+  return <LevelList item={state.data} profile={profile} path={path} url={url} retry={state.retry} />
+}
+
+const pageSize = 8
+const pageOf = level => Math.floor((level - 1) / pageSize)
+
+function LevelList({ item, profile, path, url, retry }) {
+  const { id, highest, current, population, generation } = item
+  const [query, setQuery] = useSearchParams()
   const [expanded, expand] = useState(0)
-  const item = state.data
-  if (!item) return <Status state={state} />
-  const { items, highest, selected, current, population } = item
-  const first = items[0].level
-  const end = items.at(-1).level
-  const choice = items.find(row => row.level === selected)
-  function jump(n) {
-    expand(0)
-    setQuery({ ...profile && { username: profile }, level: n }, { replace: true })
+  const list = useRef(null)
+  const initial = pageOf(item.selected)
+  const [pages, setPages] = useState({ [initial]: item.items })
+  const requested = Number(query.get("level"))
+  const selected = Number.isInteger(requested) && requested > 0 ? Math.min(requested, highest) : item.selected
+  const choice = pages[pageOf(selected)]?.[(selected - 1) % pageSize]
+  const pageCount = Math.ceil(highest / pageSize)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load(index) {
+      let rows
+      try {
+        const first = index * pageSize + 1
+        const data = await fetchAchievements(url + first, signal)
+        if (data.generation !== generation || data.population !== population || data.items[0].level !== first) throw Error()
+        rows = data.items
+      } catch {
+        rows = false
+      }
+      if (!signal.aborted) setPages(prev => ({ ...prev, [index]: rows }))
+    }
+    // Long ladders can span thousands of API responses. Keep both ends
+    // reachable immediately and prefetch the intervening rows as they approach.
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (isIntersecting) {
+          observer.unobserve(target)
+          load(Number(target.dataset.page))
+        }
+      }
+    }, { rootMargin: "800px" })
+    for (const section of list.current.querySelectorAll("[data-page]")) {
+      const index = Number(section.dataset.page)
+      if (index === initial) continue
+      if (pageCount <= 6 || index === 0 || index === pageCount - 1) load(index)
+      else observer.observe(section)
+    }
+    return () => {
+      observer.disconnect()
+      controller.abort()
+    }
+  }, [generation, initial, pageCount, population, url])
+
+  function select(level) {
+    setQuery({ ...profile && { username: profile }, level }, { replace: true, preventScrollReset: true })
   }
+
+  function jump(event) {
+    event.preventDefault()
+    const level = Number(event.currentTarget.elements.level.value)
+    expand(0)
+    select(level)
+    // Wait for an open earner list to collapse. A smooth scroll would
+    // trigger requests for every range the viewport passes on a long jump.
+    requestAnimationFrame(() => {
+      const section = list.current?.children[pageOf(level)]
+      const target = section?.children[(level - 1) % pageSize] || section
+      target?.scrollIntoView({ block: "center", behavior: "instant" })
+    })
+  }
+
   return <>
     {profile && <Link className="ach-back" to={playerUrl(profile) + "?badge=" + id + "#achievements"}>← {profile}</Link>}
     <header className="ach-banner">
@@ -170,34 +236,39 @@ function Ladder({ id }) {
       </div>
       <div className="ach-summary">
         <strong>Level {num(selected)}</strong>
-        <b>{rarity(choice.holders, population)}</b>
-        <span>{num(choice.holders)} of {num(population)} players</span>
+        {choice && <><b>{rarity(choice.holders, population)}</b>
+          <span>{num(choice.holders)} of {num(population)} players</span></>}
       </div>
     </header>
     <div className="ach-controls"><h2>Level rarity</h2>
-      <form key={selected} onSubmit={e => { e.preventDefault(); jump(Number(e.currentTarget.elements.level.value)) }}>
-        <button aria-label="Previous levels" type="button" disabled={first === 1} onClick={() => jump(first - 1)}>‹</button>
+      <form key={selected} onSubmit={jump}>
         <input aria-label="Jump to level" name="level" type="number" min="1" max={highest} defaultValue={selected} required />
         <button type="submit">Go</button>
-        <button aria-label="Next levels" type="button" disabled={end === highest} onClick={() => jump(end + 1)}>›</button>
       </form>
     </div>
-    <p className="ach-sub">Players who reached each level or higher. Levels {num(first)}–{num(end)} of {num(highest)}.</p>
+    <p className="ach-sub">Players who reached each level or higher.{highest > 1 && " Levels 1–" + num(highest) + "."}</p>
     <div className="ach-columns ach-head"><span>Level</span><span>Players</span><span>Rarity</span></div>
-    {items.map(row => {
-      const open = row.level === expanded
-      const url = path + "/" + row.level + "/players?generation=" + item.generation
-      return <div key={row.level} className="ach-step" data-current={row.level === selected}>
-        <button className="ach-columns" aria-expanded={open} onClick={() => {
-          if (row.level !== selected) jump(row.level)
-          expand(open ? 0 : row.level)
-        }}>
-          <span data-earned={row.level <= current}>Level {num(row.level)}{row.at && <time>{date(row.at)}</time>}</span>
-          <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
-        </button>
-        {open && <Earners key={url} path={url} />}
-      </div>
-    })}
+    <div ref={list}>
+      {Array.from({ length: pageCount }, (_, index) => {
+        const rows = pages[index]
+        return <div key={index} data-page={index} className={rows ? "" : "ach-waiting"}>
+          {rows === false && <button onClick={retry}>Retry achievements</button>}
+          {rows && rows.map(row => {
+            const open = row.level === expanded
+            return <div key={row.level} className="ach-step" data-current={row.level === selected}>
+              <button className="ach-columns" aria-expanded={open} onClick={() => {
+                select(row.level)
+                expand(open ? 0 : row.level)
+              }}>
+                <span data-earned={row.level <= current}>Level {num(row.level)}{row.at && <time>{date(row.at)}</time>}</span>
+                <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
+              </button>
+              {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
+            </div>
+          })}
+        </div>
+      })}
+    </div>
   </>
 }
 

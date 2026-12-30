@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.9 — All achievement levels
+
+Each achievement now shows one continuous ladder from level 1 through the highest level reached. Scroll or jump to a level to see its rarity and select it to see who earned it.
+
 ## 1.7.8 — Achievements
 
 Find your rarest badges below Stats, explore every level and its earners, and see what each player earned above the final result and at the bottom of Review.
