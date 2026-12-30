@@ -251,7 +251,7 @@ export function AppRoutes() {
             )}
           />
           <Route path="/tutor" element={<RequireTutorAccess><TutorPage /></RequireTutorAccess>} />
-          <Route path="/achievements/:badgeId?" element={<AchievementPage />} />
+          <Route path="/achievements/:badgeId?/:username?" element={<AchievementPage />} />
           <Route path="/user/:username" element={<ProfilePage />} />
           <Route path="/user/:username/games" element={<GameHistoryPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

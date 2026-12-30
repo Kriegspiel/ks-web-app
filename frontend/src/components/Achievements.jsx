@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { Link, Navigate, useParams, useSearchParams } from "react-router"
 import { badge } from "../../../../ks-content/binary/achievements/render.mjs"
 import library from "../../../../ks-content/binary/achievements/manifest.json"
 import { useAuth } from "../hooks/useAuth"
@@ -10,6 +10,7 @@ import "./Achievements.css"
 const base = import.meta.env.BADGE_ROOT
 const num = n => n.toLocaleString("en-US")
 const playerUrl = name => "/user/" + encodeURIComponent(name)
+const ladderUrl = (id, username) => "/achievements/" + encodeURIComponent(id) + "/" + encodeURIComponent(username)
 
 function Medal({ id, level, large = false }) {
   // During a rolling release a newer server can know about more artwork.
@@ -81,7 +82,7 @@ export function Honeycomb({ className, result, username }) {
           <strong>Level {num(item.level)}</strong>
           <p>{item.description}</p>
           <b>{rarity(item.holders, result.population)}</b>
-          <Link className="button-link button-link--primary" to={"/achievements/" + item.id + "?username=" + encodeURIComponent(username)}>View level ladder</Link>
+          <Link className="button-link button-link--primary" to={ladderUrl(item.id, username)}>View level ladder</Link>
         </div>
       </aside>
     </div>}
@@ -115,7 +116,7 @@ export function GameAwards({ game, review = false, observed = false, participant
       className={"ach-group" + (playing && !group.mine ? " ach-opponent" : "") + (celebration === game ? " ach-arrive" : "")}>
       <h3>{group.mine ? "Your achievements" : group.username + "’s achievements"}{!playing && " · " + group.color}</h3>
       <div className="ach-row">
-        {group.items.map(item => <Link key={item.id} to={"/achievements/" + item.id + "?level=" + item.level}
+        {group.items.map(item => <Link key={item.id} to={ladderUrl(item.id, group.username)}
           aria-label={item.name + ", " + (item.previous ? "level up to " + item.level : "new achievement") + ", " + rarity(item.holders, data.population)}>
           <Medal {...item} /><strong>{item.name}</strong>
           {item.previous ? <b>↑ Level {num(item.level)}</b> : <b className="ach-new">✦ New</b>}
@@ -129,29 +130,31 @@ function Earners({ path }) {
   const [page, setPage] = useState(1)
   const state = useAchievements(path + "&page=" + page)
   if (!state.data) return <Status state={state} />
+  const { items, more } = state.data
+  const groups = Object.groupBy(items, player => player.is_bot ? "Bots" : "Humans")
   return <div className="ach-players">
-    {!state.data.items.length && <p>No players have reached this level yet.</p>}
-    {state.data.items.map(({ username, at }) => <div className="ach-earner" key={username}>
-      <Link to={playerUrl(username)}><strong>{username}</strong></Link>
-      <Timestamp value={at} dateOnly />
-    </div>)}
-    {(page > 1 || state.data.more) && <nav aria-label="Players">
+    {items.length ? <div className="ach-groups">
+      {["Humans", "Bots"].map(label => <section key={label} aria-label={label}>
+        <h3>{label}</h3>
+        {groups[label]?.map(({ username, at }) => <div className="ach-earner" key={username}>
+          <Link to={playerUrl(username)}><strong>{username}</strong></Link>
+          <Timestamp value={at} dateOnly />
+        </div>) || <span>—</span>}
+      </section>)}
+    </div> : <p>No players have reached this level yet.</p>}
+    {(page > 1 || more) && <nav aria-label="Players">
       <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous players</button>
-      <button disabled={!state.data.more} onClick={() => setPage(page + 1)}>Next players</button>
+      <button disabled={!more} onClick={() => setPage(page + 1)}>Next players</button>
     </nav>}
   </div>
 }
 
-function Ladder({ id }) {
+function Ladder({ id, profile, level }) {
   const { user } = useAuth()
-  const [query] = useSearchParams()
-  const profile = query.get("username")
   const username = profile || user?.username || ""
   const path = "/achievements/" + encodeURIComponent(id) + "/levels"
   const url = path + "?username=" + encodeURIComponent(username) + "&level="
-  // Keep the first response mounted when a row changes the shareable URL.
-  const [entry] = useState(encodeURIComponent(query.get("level") || 0))
-  const state = useAchievements(url + entry)
+  const state = useAchievements(url + encodeURIComponent(level))
   if (!state.data) return <Status state={state} />
   return <LevelList item={state.data} profile={profile} path={path} url={url} retry={state.retry} />
 }
@@ -161,14 +164,14 @@ const pageOf = level => Math.floor((level - 1) / pageSize)
 
 function LevelList({ item, profile, path, url, retry }) {
   const { id, highest, current, population, generation } = item
-  const [query, setQuery] = useSearchParams()
   const [expanded, expand] = useState(0)
   const list = useRef(null)
   const initial = pageOf(item.selected)
   const [pages, setPages] = useState({ [initial]: item.items })
-  const requested = Number(query.get("level"))
-  const selected = Number.isInteger(requested) && requested > 0 ? Math.min(requested, highest) : item.selected
-  const choice = pages[pageOf(selected)]?.[(selected - 1) % pageSize]
+  // Expanding another row must not change a named player's best level.
+  const selected = profile ? item.selected : expanded || item.selected
+  const highlighted = profile ? current : selected
+  const choice = pages[pageOf(selected)][(selected - 1) % pageSize]
   const pageCount = Math.ceil(highest / pageSize)
 
   useEffect(() => {
@@ -208,24 +211,6 @@ function LevelList({ item, profile, path, url, retry }) {
     }
   }, [generation, initial, pageCount, population, url])
 
-  function select(level) {
-    setQuery({ ...profile && { username: profile }, level }, { replace: true, preventScrollReset: true })
-  }
-
-  function jump(event) {
-    event.preventDefault()
-    const level = Number(event.currentTarget.elements.level.value)
-    expand(0)
-    select(level)
-    // Wait for an open earner list to collapse. A smooth scroll would
-    // trigger requests for every range the viewport passes on a long jump.
-    requestAnimationFrame(() => {
-      const section = list.current?.children[pageOf(level)]
-      const target = section?.children[(level - 1) % pageSize] || section
-      target?.scrollIntoView({ block: "center", behavior: "instant" })
-    })
-  }
-
   return <>
     {profile && <Link className="ach-back" to={playerUrl(profile) + "?badge=" + id + "#achievements"}>← {profile}</Link>}
     <header className="ach-banner">
@@ -235,16 +220,11 @@ function LevelList({ item, profile, path, url, retry }) {
       </div>
       <div className="ach-summary">
         <strong>Level {num(selected)}</strong>
-        {choice && <><b>{rarity(choice.holders, population)}</b>
-          <span>{num(choice.holders)} of {num(population)} players</span></>}
+        <b>{rarity(choice.holders, population)}</b>
+        <span>{num(choice.holders)} of {num(population)} players</span>
       </div>
     </header>
-    <div className="ach-controls"><h2>Level rarity</h2>
-      <form key={selected} onSubmit={jump}>
-        <input aria-label="Jump to level" name="level" type="number" min="1" max={highest} defaultValue={selected} required />
-        <button type="submit">Go</button>
-      </form>
-    </div>
+    <h2 className="ach-level-title">Level rarity</h2>
     <p className="ach-sub">Players who reached each level or higher.{highest > 1 && " Levels 1–" + num(highest) + "."}</p>
     <div className="ach-columns ach-head"><span>Level</span><span>Players</span><span>Rarity</span></div>
     <div ref={list}>
@@ -254,16 +234,15 @@ function LevelList({ item, profile, path, url, retry }) {
           {rows === false && <button onClick={retry}>Retry achievements</button>}
           {rows && rows.map(row => {
             const open = row.level === expanded
-            return <div key={row.level} className="ach-step" data-current={row.level === selected}>
+            const marked = row.level === highlighted
+            return <div key={row.level} className="ach-step" data-current={marked}>
               <div className="ach-level-row">
-                <button className="ach-columns" aria-expanded={open} onClick={() => {
-                  select(row.level)
-                  expand(open ? 0 : row.level)
-                }}>
+                <button className="ach-columns" aria-expanded={open} aria-current={marked}
+                  onClick={() => expand(open ? 0 : row.level)}>
                   <span data-earned={row.level <= current}>Level {num(row.level)}</span>
                   <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
                 </button>
-                {row.at && <div className="ach-earned-time"><Timestamp value={row.at} /></div>}
+                {row.at && <div className="ach-earned-time"><Timestamp value={row.at} dateOnly /></div>}
               </div>
               {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
             </div>
@@ -288,8 +267,14 @@ function Catalogue() {
 }
 
 export function AchievementPage() {
-  const { badgeId } = useParams()
+  const { badgeId, username } = useParams()
+  const [query] = useSearchParams()
+  const profile = username || query.get("username")
+  if (badgeId && profile && query.size) return <Navigate replace to={ladderUrl(badgeId, profile)} />
   return <main className="page-shell ach-page">
-    {badgeId ? <><Link className="ach-back" to="/achievements">All achievements</Link><Ladder key={badgeId} id={badgeId} /></> : <Catalogue />}
+    {badgeId ? <>
+      <Link className="ach-back" to="/achievements">All achievements</Link>
+      <Ladder key={badgeId} id={badgeId} profile={profile} level={query.get("level") || 0} />
+    </> : <Catalogue />}
   </main>
 }

@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.23 — Player achievement ladders
+
+A player’s achievement link now ends with their username. Their highest earned level stays highlighted while you browse, and each earned level shows its UTC date. Expand a level to see humans on the left and bots on the right. Scroll through the ladder without a jump field.
+
 ## 1.7.22 — Clearer board controls
 
 Game review and live spectating now use the Lobby’s connected buttons for View and Bottom. Each row highlights your selection and stays together on small screens.

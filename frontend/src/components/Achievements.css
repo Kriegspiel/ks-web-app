@@ -25,13 +25,13 @@
   background: var(--hue);
   box-shadow: .57em -.57em 0 var(--hue), .57em .57em 0 var(--hue);
 }
-.ach-profile > header, .ach-controls {
+.ach-profile > header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: .5rem 1rem;
 }
-.ach-profile > header h2, .ach-controls h2 { margin: 0; }
+.ach-profile > header h2 { margin: 0; }
 .ach-profile > header :is(span, a), .ach-sub {
   font-size: .88rem;
   color: var(--muted);
@@ -215,15 +215,7 @@
 }
 .ach-summary b { font-size: 1.7rem; }
 .ach-summary span { color: #dfe6fa; }
-/* Refocusing the jump field must not animate through thousands of levels. */
-html:has(.ach-controls) { scroll-behavior: auto; }
-.ach-controls { align-items: center; justify-content: space-between; margin: 1.35rem 0 .3rem; }
-.ach-controls h2 { font-size: 1.3rem; font-weight: 700; }
-.ach-controls form { display: flex; }
-.ach-controls :is(input, button), .ach-players button { width: auto; min-height: 40px; padding: .35rem .7rem; }
-.ach-controls input { width: 6em; text-align: center; border-right: none; }
-.ach-controls button { font-size: 1.15rem; }
-.ach-controls button[type=submit] { font-size: .82rem; }
+.ach-level-title { margin: 1.35rem 0 .3rem; font-size: 1.3rem; font-weight: 700; }
 .ach-sub { margin-top: .55rem; text-wrap: balance; }
 .ach-columns {
   display: grid;
@@ -246,14 +238,14 @@ html:has(.ach-controls) { scroll-behavior: auto; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }
 .ach-step[data-current="true"] > .ach-level-row {
   position: relative;
-  background: color-mix(in srgb, #ff813e 10%, transparent);
+  background: color-mix(in srgb, #e63939 10%, transparent);
 }
 .ach-step[data-current="true"] > .ach-level-row::after {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  background: #ea581f;
+  background: #dc3030;
   pointer-events: none;
 }
 .ach-step [data-earned]::before {
@@ -272,8 +264,20 @@ html:has(.ach-controls) { scroll-behavior: auto; }
 }
 .ach-step span[data-earned="true"]::before { content: "✓"; background: var(--accent); color: var(--on-accent); }
 .ach-earned-time { padding: .5rem 0 .75rem 3rem; }
-.ach-players { padding: .25rem 1rem 1rem 3rem; }
-.ach-players :is(.ach-earner, nav) { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
+.ach-players { padding: 1rem 1.2rem 1rem 3rem; }
+.ach-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ach-groups section:first-child { padding-right: 1.25rem; }
+.ach-groups section + section { border-left: 1px solid var(--border-strong); padding-left: 1.25rem; }
+.ach-groups h3 {
+  margin: 0 0 .6rem;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ach-players button { width: auto; min-height: 40px; padding: .35rem .7rem; }
+.ach-earner, .ach-players nav { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem 0; }
 .ach-earner { align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .ach-players time { flex: none; }
 @media (max-width: 800px) {
@@ -307,12 +311,11 @@ html:has(.ach-controls) { scroll-behavior: auto; }
   .ach-summary span { max-width: 37%; }
   .ach-columns { grid-template-columns: minmax(0, 1fr) 24% 29%; padding: .8rem .4rem .8rem 2rem; font-size: .84rem; }
   .ach-step [data-earned]::before { left: -1.65rem; }
-  .ach-controls :is(input, button) { padding: .25rem .55rem; }
-  .ach-controls h2 { font-size: 1rem; }
-  /* Reserve space for six digits and the native number controls. */
-  .ach-controls { column-gap: .5rem; }
-  .ach-controls input { width: calc(6ch + 1.5rem); padding-inline: .25rem; }
+  .ach-level-title { font-size: 1rem; }
   .ach-earned-time { padding-left: 2rem; }
-  .ach-players { padding: .45rem; font-size: .85rem; }
-  .ach-players :is(.ach-earner, nav) { flex-wrap: wrap; }
+  .ach-players { padding: .85rem .25rem; font-size: .82rem; }
+  .ach-groups section:first-child { padding-right: .55rem; }
+  .ach-groups section + section { padding-left: .55rem; }
+  .ach-earner { flex-direction: column; align-items: start; gap: .2rem; }
+  .ach-players nav { flex-wrap: wrap; }
 }
