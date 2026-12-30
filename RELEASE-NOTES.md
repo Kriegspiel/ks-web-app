@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.24 — Profile stats controls
+
+The rating and chart switches on profiles now match the Lobby and Review controls. The labels have more room, and the selected option stands out in both themes.
+
 ## 1.7.23 — Player achievement ladders
 
 A player’s achievement link now ends with their username. Their highest earned level stays highlighted while you browse, and each earned level shows its UTC date. Expand a level to see humans on the left and bots on the right. Scroll through the ladder without a jump field.
