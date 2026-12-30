@@ -1,3 +1,22 @@
+export function formatCompletedResult(result) {
+  if (!result || typeof result !== "object") {
+    return "Result unavailable"
+  }
+
+  const winner = result.winner
+    ? `${String(result.winner).charAt(0).toUpperCase()}${String(result.winner).slice(1)} wins`
+    : "Draw"
+  const reason = formatResultReason(result.reason)
+  return reason ? `${winner} by ${reason}` : winner
+}
+
+export function playerLabel(player) {
+  if (!player?.username) {
+    return "—"
+  }
+  return player.role === "bot" ? `${player.username} (bot)` : player.username
+}
+
 export function formatDuration(startValue, endValue) {
   const start = new Date(startValue)
   const end = new Date(endValue)
@@ -57,4 +76,34 @@ export function normalizeRatings(source) {
 
 export function ratingValue(value) {
   return Number.isFinite(value) ? String(value) : "—"
+}
+
+export function ratingNumber(value) {
+  if (value == null) {
+    return null
+  }
+
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+export function snapshotRatingsForColor(game, color, phase = "review") {
+  const current = normalizeRatings(game?.[color])
+  const empty = { overall: null, vsHumans: null, vsBots: null }
+  const snapshot = game?.rating_snapshot
+  if (!snapshot || typeof snapshot !== "object") {
+    return phase === "after" ? current : empty
+  }
+
+  // Review's “At game” column must not substitute today's rating for a missing historical value.
+  const fallback = phase === "review" ? empty : current
+  const key = `${color}_${phase === "review" ? "before" : phase}`
+  const overall = ratingNumber(snapshot.overall?.[key])
+  const specific = ratingNumber(snapshot.specific?.[key])
+  const track = snapshot[`${color}_track`]
+  return {
+    overall: overall ?? fallback.overall,
+    vsHumans: track === "vs_humans" ? specific ?? fallback.vsHumans : current.vsHumans,
+    vsBots: track === "vs_bots" ? specific ?? fallback.vsBots : current.vsBots,
+  }
 }

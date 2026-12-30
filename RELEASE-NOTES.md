@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.29 — Game stats for spectators
+
+Below the board and referee log, see who plays White and Black, open their profiles and compare their ratings. The game details show the current turn and move number even while you replay an earlier move.
+
 ## 1.7.28 — Matching Lobby buttons
 
 **Create arena** now uses the same lettering, height and spacing as **Create waiting game** and **Create bot game**.

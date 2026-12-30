@@ -99,6 +99,20 @@
 .watch-heading p { margin: .35rem 0; color: var(--muted); }
 .watch-page .game-clocks { margin-top: .85rem; }
 
+.watch-page .review-page__stats-card h3 { overflow-wrap: anywhere; }
+.watch-page .review-page__stats-card[data-color] h3::before {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-inline-end: .45em;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: white;
+}
+.watch-page .review-page__stats-card[data-color="black"] h3::before { background: black; }
+.watch-page .review-page__rating-list .watch-live-status { color: var(--success); }
+
 .watch-page .review-page__board-column { scroll-margin-block-start: 3.5rem; }
 .watch-page .review-page__log-column {
   contain: size;

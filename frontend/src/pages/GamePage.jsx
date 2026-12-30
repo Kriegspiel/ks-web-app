@@ -1,7 +1,10 @@
 import { GameAwards } from "../components/Achievements"
 import { useObservedGame } from "../hooks/useAchievements"
 import { arenaEntry } from "../services/tournaments"
-import { formatDuration, formatResultReason, normalizeRatings, ratingValue } from "../utils/gameSummary"
+import {
+  formatCompletedResult, formatDuration, formatResultReason,
+  normalizeRatings, playerLabel, ratingNumber, ratingValue, snapshotRatingsForColor,
+} from "../utils/gameSummary"
 import Timestamp from "../components/Timestamp"
 import { SpectatorControls } from "../components/Spectators"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -1280,27 +1283,6 @@ function getRecentCaptureSquares(gameState) {
   return []
 }
 
-function ratingNumber(value) {
-  if (value == null) {
-    return null
-  }
-
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
-
-function formatCompletedResult(result) {
-  if (!result || typeof result !== "object") {
-    return "Result unavailable"
-  }
-
-  const winner = result.winner
-    ? `${String(result.winner).charAt(0).toUpperCase()}${String(result.winner).slice(1)} wins`
-    : "Draw"
-  const reason = formatResultReason(result.reason)
-  return reason ? `${winner} by ${reason}` : winner
-}
-
 function resultFromMoveResponse(response) {
   if (!response || typeof response !== "object" || response.game_over !== true) {
     return null
@@ -1341,32 +1323,6 @@ function formatViewerOutcome(result, yourColor) {
   }
 
   return reason ? `You lost by ${reason}` : "You lost"
-}
-
-function playerLabel(player) {
-  if (!player?.username) {
-    return "—"
-  }
-
-  return player.role === "bot" ? `${player.username} (bot)` : player.username
-}
-
-function snapshotRatingsForColor(game, color, phase) {
-  const player = color === "black" ? game?.black : game?.white
-  const current = normalizeRatings(player)
-  const snapshot = game?.rating_snapshot
-  if (!snapshot || typeof snapshot !== "object") {
-    return phase === "after" ? current : { overall: null, vsHumans: null, vsBots: null }
-  }
-
-  const overall = ratingNumber(snapshot?.overall?.[`${color}_${phase}`])
-  const specific = ratingNumber(snapshot?.specific?.[`${color}_${phase}`])
-  const track = snapshot?.[`${color}_track`]
-  return {
-    overall: overall ?? current.overall,
-    vsHumans: track === "vs_humans" ? specific ?? current.vsHumans : current.vsHumans,
-    vsBots: track === "vs_bots" ? specific ?? current.vsBots : current.vsBots,
-  }
 }
 
 function formatRatingTransition(before, after) {

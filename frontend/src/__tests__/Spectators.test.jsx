@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { PublicGames, SpectatorControls } from "../components/Spectators"
 import WatchPage from "../pages/WatchPage"
@@ -190,6 +190,59 @@ describe("spectator access", () => {
     await tick()
   })
 
+  it("shows the live seats, public ratings and game details below the board and log", async () => {
+    getProfile.mockResolvedValueOnce({ role: "bot", stats: { ratings: {
+      overall: { elo: 1298 }, vs_humans: { elo: 1394 }, vs_bots: { elo: 1408 },
+    } } }).mockResolvedValueOnce({ role: "user", stats: { elo: 1512 } })
+    next({ ...position, white: "Anna+1", created_at: "2026-12-30T14:22:58Z", move_number: 23 })
+    watch()
+    await tick()
+    const stats = screen.getByRole("region", { name: "Game stats" })
+    expect(screen.getByLabelText("Public referee log").compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const [white, black, details] = within(stats).getAllByRole("article")
+    expect(within(white).getByRole("heading", { name: "White: Anna+1 (bot)" })).toBeVisible()
+    expect(within(white).getByRole("link")).toHaveAttribute("href", "/user/Anna%2B1")
+    expect(white).toHaveTextContent("Overall1298vs Humans1394vs Bots1408")
+    expect(within(black).getByRole("heading", { name: "Black: Bo" })).toBeVisible()
+    expect(within(black).getByRole("link")).toHaveAttribute("href", "/user/Bo")
+    expect(black).toHaveTextContent("Overall1512")
+    expect(within(details).getByRole("button", { name: "Copy game code ABC234" })).toBeVisible()
+    expect(details).toHaveTextContent("RulesWild 16")
+    expect(details).toHaveTextContent("StatusLive")
+    expect(details).toHaveTextContent("TurnWhite")
+    expect(details).toHaveTextContent("Move number12")
+    expect(details).toHaveTextContent("2026-12-30 14:22:58 UTC")
+    expect(stats).not.toHaveTextContent("token")
+    fireEvent.click(screen.getByRole("tab", { name: "Black bottom" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Black" }))
+    expect(white).toHaveTextContent("White: Anna+1 (bot)")
+    expect(black).toHaveTextContent("Black: Bo")
+    expect(getProfile).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the seat names when profiles fail and drops late responses on access loss", async () => {
+    let resolveBlack
+    getProfile.mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveBlack = resolve }))
+    next({ status: "link" })
+    next(position)
+    let revoke
+    fetchMock.mockImplementationOnce(() => new Promise(resolve => { revoke = resolve }))
+    watch()
+    await tick()
+    expect(getProfile).not.toHaveBeenCalled()
+    await tick(2501)
+    expect(screen.getByRole("heading", { name: "White: Anna" })).toBeVisible()
+    expect(screen.getByRole("heading", { name: "Black: Bo" })).toBeVisible()
+    expect(screen.getByRole("grid")).toBeVisible()
+    revoke(send({ status: "off" }))
+    await tick()
+    resolveBlack({ role: "bot", stats: { elo: 1500 } })
+    await tick()
+    expect(screen.queryByRole("region", { name: "Game stats" })).toBeNull()
+    expect(screen.queryByText(/Anna|Bo|1500/)).toBeNull()
+  })
+
   it("projects the opening clock while waiting for a public call", async () => {
     next(position)
     watch()
@@ -245,7 +298,7 @@ describe("spectator access", () => {
     const reply = { ply: 4, color: "black", uci: "e8e7",
       answer: { main: "REGULAR_MOVE" }, move_done: true, replay_fen: blackMoved }
     const moves = [question, rejected, accepted]
-    next({ ...position, rule_variant: "dutch", moves, boards, cursor: "3", turn: "black" })
+    next({ ...position, rule_variant: "dutch", moves, boards, cursor: "3", turn: "black", move_number: 2 })
     let receive, again, disconnect
     fetchMock.mockImplementationOnce(() => new Promise(r => { receive = r }))
     fetchMock.mockImplementationOnce(() => new Promise(r => { again = r }))
@@ -268,9 +321,15 @@ describe("spectator access", () => {
     expect(occupied("e1")).toBeTruthy()
     expect(document.querySelector(".board-overlay__badge-label")).toHaveTextContent("1")
     expect(document.querySelector(".board-overlay__arrow--success")).toBeNull()
-    receive(send({ ...position, rule_variant: "dutch", moves: [...moves, reply], boards: blackMoved, cursor: "4" }))
+    const details = screen.getByRole("heading", { name: "Game details" }).closest("article")
+    expect(details).toHaveTextContent("TurnBlack")
+    expect(details).toHaveTextContent("Move number1")
+    receive(send({ ...position, rule_variant: "dutch", moves: [...moves, reply], boards: blackMoved, cursor: "4", move_number: 3 }))
     await tick(5)
     expect(screen.getByText("2 behind live")).toBeInTheDocument()
+    expect(details).toHaveTextContent("TurnWhite")
+    expect(details).toHaveTextContent("Move number2")
+    expect(getProfile).toHaveBeenCalledTimes(2)
     expect(occupied("e1")).toBeTruthy()
     expect(screen.getByText("1 pawn try")).toBeInTheDocument()
     click("Previous entry")

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router"
 import BoardViewControls from "../components/BoardViewControls"
+import GameStats, { PlayerStats } from "../components/GameStats"
+import Timestamp from "../components/Timestamp"
+import { userApi } from "../services/api"
+import { normalizeRatings } from "../utils/gameSummary"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import {
   buildMoveRows, fenForPerspective, fenForPly, moveAnnouncements, moveTurnStartAnnouncement,
@@ -35,6 +39,26 @@ function LiveClocks({ game }) {
 }
 
 const sides = { white: "White", black: "Black" }
+
+function LivePlayer({ color, username }) {
+  const [profile, setProfile] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    async function loadProfile() {
+      try {
+        const data = await userApi.getProfile(username)
+        if (active) setProfile(data)
+      } catch {
+        // Keep the seat visible even when its public ratings are unavailable.
+      }
+    }
+    loadProfile()
+    return () => { active = false }
+  }, [username])
+
+  return <PlayerStats color={color} player={{ username, role: profile?.role }} ratings={normalizeRatings(profile?.stats)} />
+}
 
 function WatchTurn({ group, selected, select }) {
   const color = sides[group.color]
@@ -164,6 +188,17 @@ function LiveBoard({ game }) {
           ) : <p className="review-page__log-empty">Waiting for the first call.</p>}
         </aside>
       </div>
+      <GameStats code={game.game_code} ruleVariant={game.rule_variant} details={[
+        ["Status", <span key="status" className="watch-live-status">Live</span>],
+        ["Turn", sides[game.turn]],
+        // The API counts each side separately. The referee log groups White and Black together.
+        ["Move number", Math.ceil(game.move_number / 2)],
+        ["Started", <Timestamp key="started" value={game.created_at} />],
+      ]}>
+        {["white", "black"].map(color => (
+          <LivePlayer key={game[color]} color={color} username={game[color]} />
+        ))}
+      </GameStats>
     </>
   )
 }
