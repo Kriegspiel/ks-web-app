@@ -459,6 +459,91 @@ describe("GamePage", () => {
     await waitFor(() => expect(mockApi.getGameState.mock.calls.length).toBeGreaterThan(pollCountAfterConnect + 1))
   })
 
+  it.each(["white", "black"])("replaces the expired board when %s misses their first move", async (color) => {
+    const source = { addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn() }
+    mockApi.createGameEventsSource.mockReturnValue(source)
+    mockApi.getGameState.mockResolvedValueOnce({
+      ...activeState,
+      turn: color,
+      move_number: color === "white" ? 1 : 2,
+      clock: { ...activeState.clock, active_color: color, opening_remaining: 0 },
+    }).mockRejectedValue({ status: 404, message: "Game not found" })
+
+    const { rerender } = render(<GamePage />)
+    expect(await screen.findByRole("heading", { name: "Game canceled" })).toBeVisible()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      (color === "white" ? "White" : "Black") + " didn’t make their first move within 60 seconds."
+    )
+    expect(screen.getByRole("link", { name: "Back to lobby" })).toHaveAttribute("href", "/lobby")
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.queryByLabelText("Game clocks")).toBeNull()
+    expect(screen.queryByText(/must move within/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Square e2" })).toBeNull()
+    expect(source.close).toHaveBeenCalledOnce()
+    fireEvent.focus(window)
+    expect(mockApi.getGameState).toHaveBeenCalledTimes(2)
+
+    mockParams.gameId = "different"
+    mockApi.getGameState.mockResolvedValue(activeState)
+    rerender(<GamePage />)
+    expect(await screen.findByLabelText("Game clocks")).toBeVisible()
+    expect(screen.queryByText("Game canceled")).toBeNull()
+  })
+
+  it("does not call an unknown link or a later disappearance an opening timeout", async () => {
+    const missing = { status: 404, message: "Game not found" }
+    mockApi.getGameState.mockRejectedValueOnce(missing)
+    const { rerender } = render(<GamePage />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Game not found")
+    mockParams.gameId = "another"
+    mockApi.getGameState.mockResolvedValueOnce({ ...activeState, move_number: 10 }).mockRejectedValue(missing)
+    rerender(<GamePage />)
+    await screen.findByLabelText("Game clocks")
+    fireEvent.focus(window)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Game not found")
+    expect(screen.queryByText("Game canceled")).toBeNull()
+  })
+
+  it("waits for the server at zero and accepts a timely first move", async () => {
+    let finish
+    mockApi.getGameState.mockResolvedValueOnce({
+      ...activeState, clock: { ...activeState.clock, opening_remaining: 0 },
+    }).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    render(<GamePage />)
+    await waitFor(() => expect(finish).toBeTypeOf("function"))
+    expect(screen.queryByText("Game canceled")).toBeNull()
+    expect(screen.queryByText(/must move within 0s/)).toBeNull()
+    await act(async () => finish({
+      ...activeState, turn: "black", move_number: 2,
+      clock: { ...activeState.clock, active_color: "black", opening_remaining: 60 },
+    }))
+    expect(await screen.findByText(/Black must move within/)).toBeVisible()
+  })
+
+  it("rechecks the opening when a late move finds the game already removed", async () => {
+    const missing = { status: 404, message: "Game not found" }
+    mockApi.createGameEventsSource.mockReturnValue({ addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn() })
+    mockApi.getGameState.mockResolvedValueOnce({
+      ...activeState, clock: { ...activeState.clock, opening_remaining: 1 },
+    }).mockRejectedValue(missing)
+    mockApi.submitMove.mockRejectedValueOnce(missing)
+    render(<GamePage />)
+    fireEvent.click(await screen.findByRole("button", { name: "Square e2" }))
+    fireEvent.click(screen.getByRole("button", { name: "Square e4" }))
+    expect(await screen.findByText(/White didn’t make their first move/)).toBeVisible()
+    expect(screen.queryByText("Game not found")).toBeNull()
+  })
+
+  it("returns to the Arena when its pairing disappears", async () => {
+    const arena = { code: "ABCDEF", game: "game-id", id: "event-id" }
+    mockApi.getGameState.mockRejectedValueOnce({ status: 404, message: "Game not found" })
+    renderWithTestingLibrary(<MemoryRouter initialEntries={[{ pathname: "/game/ABC123", state: { arena } }]}><GamePage /></MemoryRouter>)
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/tournaments/ABCDEF", {
+      replace: true, state: { returned: arena.game, tournamentId: arena.id },
+    }))
+    expect(screen.queryByText("Game canceled")).toBeNull()
+  })
+
   it("refreshes_authoritative_state_when_the_displayed_clock_expires", async () => {
     const expiredState = {
       ...activeState,

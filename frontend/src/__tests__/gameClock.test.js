@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { formatClock, projectClock, reconcileClockSnapshot } from "../pages/gameClock"
+import { formatClock, openingSide, projectClock, reconcileClockSnapshot } from "../pages/gameClock"
 
 describe("gameClock", () => {
+  it("identifies only an active first-move clock, including a zero reading", () => {
+    const clock = { active_color: "black", opening_remaining: 0 }
+    expect(openingSide({ state: "active", clock })).toBe("black")
+    expect(openingSide({ state: "active", clock: { active_color: "white", opening_remaining: 60 } })).toBe("white")
+    expect(openingSide({ state: "active", clock: { ...clock, active_color: null } })).toBeNull()
+    expect(openingSide({ state: "waiting", clock })).toBeNull()
+    expect(openingSide({ state: "completed", clock })).toBeNull()
+    expect(openingSide({ state: "active", clock: { active_color: "white" } })).toBeNull()
+    expect(openingSide(null)).toBeNull()
+  })
+
   it("projects_active_clock_locally_between_polls", () => {
     const projected = projectClock(
       { white_remaining: 601, black_remaining: 598, active_color: "white" },
