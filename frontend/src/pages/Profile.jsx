@@ -12,6 +12,7 @@ import { botAvailableForViewer, botReasoningLevel, isInactiveBot, subscriptionPa
 import { useAuth } from "../hooks/useAuth"
 import { createGame, getBots, userApi } from "../services/api"
 import Timestamp from "../components/Timestamp"
+import { utcDate } from "../utils/dateTime"
 import { DEFAULT_BOT_RULE_VARIANTS, formatRuleVariant } from "../utils/rules"
 import "./Profile.css"
 
@@ -913,7 +914,7 @@ export default function ProfilePage() {
   return (
     <main className="page-shell profile-page">
       <h1>{profile?.username}</h1>
-      <p>Member since <Timestamp value={profile?.member_since} fallback="Unknown" /></p>
+      <p>Member since <Timestamp value={utcDate(profile?.member_since)} fallback="Unknown" /></p>
       <ProfileSections>
         {profileTier ? (
           <section className={`profile-card profile-tier-card ${profileTier.className}`} aria-label={profileTierLabel}>
