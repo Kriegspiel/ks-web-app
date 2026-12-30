@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.4 — Shared Lobby listings
+
+Open games and Live tournaments now start side by side in one shaded section below the creation forms. Each open game shows the opponent, rules, available color and a copyable code. The Join label stays on one line. Tournament schedules still show UTC and local time.
+
 ## 1.7.3 — Find and play live Arenas
 
 Create or join a tournament alongside ordinary games in the Lobby. Follow live scores, enter each assigned board automatically and return to the standings after play. The app shows the opening countdown alongside the game clocks, and timestamps include UTC and local time with the time zone and offset.
