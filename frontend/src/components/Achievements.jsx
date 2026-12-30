@@ -170,7 +170,6 @@ function LevelList({ item, profile, path, url, retry }) {
   const [pages, setPages] = useState({ [initial]: item.items })
   // Expanding another row must not change a named player's best level.
   const selected = profile ? item.selected : expanded || item.selected
-  const highlighted = profile ? current : selected
   const choice = pages[pageOf(selected)][(selected - 1) % pageSize]
   const pageCount = Math.ceil(highest / pageSize)
 
@@ -238,7 +237,7 @@ function LevelList({ item, profile, path, url, retry }) {
           {rows === false && <button onClick={retry}>Retry achievements</button>}
           {rows && rows.map(row => {
             const open = row.level === expanded
-            const marked = row.level === highlighted
+            const marked = Boolean(profile) && row.level === current
             const date = profile ? row.at : row.first_at
             return <div key={row.level} className="ach-step" data-current={marked}>
               <div className="ach-level-row">

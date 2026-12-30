@@ -191,10 +191,14 @@ function respond(url, highest = 38) {
   return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
 }
 
-it.each([null, {username: "Bob"}])("shows the first UTC award per level on the general ladder for viewer %j", async user => {
+it.each([
+  [null, "?level=1"],
+  [{ username: "Bob" }, "?level=1"],
+  [{ username: "Bob" }, ""],
+])("keeps the general ladder unhighlighted with first award dates for viewer %j and query %s", async (user, query) => {
   auth.user = user
   fetch.mockImplementation(url => respond(url))
-  mount("/achievements/old-friends?level=1")
+  mount("/achievements/old-friends" + query)
   await screen.findByText("Level 38")
   expect(screen.getByText(/Dates show when each level was first earned/)).toBeVisible()
   const dates = document.querySelectorAll(".ach-earned-time time")
@@ -203,10 +207,16 @@ it.each([null, {username: "Bob"}])("shows the first UTC award per level on the g
   expect(dates[8]).toHaveTextContent(/^2026-04-12$/)
   expect(document.querySelectorAll("[data-earned=true]")).toHaveLength(user ? 2 : 0)
   expect(screen.queryByText("2026-05-04")).toBeNull()
-  fireEvent.click(screen.getByText("Level 9", {selector:"button span"}))
+  expect(document.querySelector("[data-current=true], [aria-current=true]")).toBeNull()
+  const level = screen.getByText("Level 9", {selector:"button span"}).closest("button")
+  fireEvent.click(level)
   await screen.findByText("Alice")
-  expect(document.querySelector("[data-current=true] .ach-earned-time time")).toHaveTextContent(/^2026-04-12$/)
+  expect(level).toHaveAttribute("aria-expanded", "true")
+  expect(document.querySelector("[data-current=true], [aria-current=true]")).toBeNull()
+  expect(level.closest(".ach-step").querySelector(".ach-earned-time time")).toHaveTextContent(/^2026-04-12$/)
   expect(screen.getByText("Alice").closest(".ach-earner").querySelector("time")).toHaveTextContent(/^2026-05-04$/)
+  fireEvent.click(level)
+  expect(document.querySelector("[data-current=true], [aria-current=true]")).toBeNull()
 })
 
 it("leaves a level without any public awards undated", async () => {
@@ -334,7 +344,8 @@ it("keeps both ends of long ladders available and loads other ranges on approach
   mount("/achievements/old-friends?level=127")
   await waitFor(() => expect(document.querySelector("[data-page]:last-child")).toHaveTextContent("Level 1,031"))
   expect(document.querySelector("[data-page]")).toHaveTextContent("Level 1")
-  expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 127")
+  expect(document.querySelector(".ach-summary strong")).toHaveTextContent("Level 127")
+  expect(document.querySelector("[data-current=true]")).toBeNull()
   expect(fetch).toHaveBeenCalledTimes(3)
   const section = document.querySelector('[data-page="16"]')
   expect(observe).toHaveBeenCalledWith(section)
@@ -346,7 +357,8 @@ it("keeps both ends of long ladders available and loads other ranges on approach
   expect(unobserve).toHaveBeenCalledWith(section)
   expect(fetch).toHaveBeenCalledTimes(4)
   fireEvent.click(screen.getByText("Level 129"))
-  expect(document.querySelector('[data-current=true]')).toHaveTextContent("Level 129")
+  expect(document.querySelector(".ach-summary strong")).toHaveTextContent("Level 129")
+  expect(document.querySelector("[data-current=true]")).toBeNull()
   expect(screen.getByText("Level 1,031")).toBeVisible()
   cleanup()
   expect(disconnect).toHaveBeenCalled()

@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.26 — Achievement highlights
+
+The red highlight marks a named player’s highest earned level. General achievement pages keep all rows neutral, including when you open a level to see who earned it.
+
 ## 1.7.25 — First achievement dates
 
 The general achievement page shows the first UTC date anyone earned each level, even when you’re signed in. Open a player’s ladder to see their own dates.
