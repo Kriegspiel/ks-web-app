@@ -255,14 +255,16 @@ function LevelList({ item, profile, path, url, retry }) {
           {rows && rows.map(row => {
             const open = row.level === expanded
             return <div key={row.level} className="ach-step" data-current={row.level === selected}>
-              <button className="ach-columns" aria-expanded={open} onClick={() => {
-                select(row.level)
-                expand(open ? 0 : row.level)
-              }}>
-                <span data-earned={row.level <= current}>Level {num(row.level)}</span>
-                <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
-              </button>
-              {row.at && <div className="ach-earned-time"><Timestamp value={row.at} /></div>}
+              <div className="ach-level-row">
+                <button className="ach-columns" aria-expanded={open} onClick={() => {
+                  select(row.level)
+                  expand(open ? 0 : row.level)
+                }}>
+                  <span data-earned={row.level <= current}>Level {num(row.level)}</span>
+                  <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
+                </button>
+                {row.at && <div className="ach-earned-time"><Timestamp value={row.at} /></div>}
+              </div>
               {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
             </div>
           })}

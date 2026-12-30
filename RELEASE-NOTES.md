@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.19 — Achievement highlight at different zoom levels
+
+The selected level now uses one continuous stripe, so there’s no fine line above the earned time at 125% display scaling.
+
 ## 1.7.18 — Full achievement row selection
 
 The red tint and stripe fill the selected level all the way to the divider. Hovering darkens only the line with the level, player count and rarity.
