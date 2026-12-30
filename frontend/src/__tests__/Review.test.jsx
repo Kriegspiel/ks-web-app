@@ -133,6 +133,15 @@ describe("ReviewPage", () => {
     expect(await screen.findByRole("button", { name: "Copy game code F5455A" })).toHaveClass("copy-code")
   })
 
+  it.each([[{ email: "guest@example.test" }, "guest@example.test"], [{}, "player"]])(
+    "keeps the signed-in label when the session lacks a username (%j)", async (user, name) => {
+      mockAuth.user = user
+      renderReviewPage()
+      expect(screen.getByText("Signed in as " + name + ".")).toBeVisible()
+      await screen.findByText(/Referee log/i)
+    },
+  )
+
   it("shows_the_private_tutor_entry_only_when_the_server_grants_capability", async () => {
     renderReviewPage()
     await screen.findByRole("heading", { name: "Game review" })

@@ -141,66 +141,40 @@ export function buildPlyGroups(moves, ruleVariant) {
     const color = move?.color === "black" ? "black" : "white"
     const previous = groups[groups.length - 1]
 
-    if (previous && previous.color === color) {
+    if (previous?.color === color) {
       previous.moves.push(move)
       previous.lastPly = move?.ply ?? previous.lastPly
-      const nextTurnAnnouncement = moveTurnStartAnnouncement(move)
-      if (nextTurnAnnouncement) {
-        pendingTurnStartAnnouncement = nextTurnAnnouncement
-      }
-      continue
+    } else {
+      const index = groups.length
+      groups.push({
+        index,
+        turnNumber: Math.floor(index / 2) + 1,
+        ruleVariant,
+        id: `${color}-${move?.ply ?? index + 1}`,
+        color,
+        moves: [move],
+        turnStartAnnouncements: pendingTurnStartAnnouncement ? [pendingTurnStartAnnouncement] : [],
+        firstPly: move?.ply ?? 0,
+        lastPly: move?.ply ?? 0,
+      })
+      pendingTurnStartAnnouncement = ""
     }
-
-    groups.push({
-      ruleVariant,
-      id: `${color}-${move?.ply ?? groups.length + 1}`,
-      color,
-      moves: [move],
-      turnStartAnnouncements: pendingTurnStartAnnouncement ? [pendingTurnStartAnnouncement] : [],
-      firstPly: move?.ply ?? 0,
-      lastPly: move?.ply ?? 0,
-    })
-    pendingTurnStartAnnouncement = ""
-
-    const nextTurnAnnouncement = moveTurnStartAnnouncement(move)
-    if (nextTurnAnnouncement) {
-      pendingTurnStartAnnouncement = nextTurnAnnouncement
-    }
+    pendingTurnStartAnnouncement = moveTurnStartAnnouncement(move) || pendingTurnStartAnnouncement
   }
-
-  return groups.map((group, index) => ({
-    ...group,
-    index,
-    turnNumber: Math.floor(index / 2) + 1,
-  }))
+  return groups
 }
 
-export function buildMoveRows(moves, ruleVariant) {
-  const groups = buildPlyGroups(moves, ruleVariant)
-  const rows = []
-
-  for (let index = 0; index < groups.length; index += 2) {
-    const first = groups[index]
-    const second = groups[index + 1] ?? null
-    const row = {
-      /* v8 ignore next -- @preserve first is always present while iterating inside groups.length. */
-      moveNumber: first?.turnNumber ?? rows.length + 1,
-      white: null,
-      black: null,
+// Board navigation and log rows reference the same ordered attempts.
+export function buildReviewLog(moves, ruleVariant) {
+  const plyGroups = buildPlyGroups(moves, ruleVariant)
+  const moveRows = []
+  for (const group of plyGroups) {
+    if (group.index % 2 === 0) {
+      moveRows.push({ moveNumber: group.turnNumber, white: null, black: null })
     }
-
-    if (first?.color === "white") {
-      row.white = first
-      row.black = second?.color === "black" ? second : null
-    } else {
-      row.black = first
-      row.white = second?.color === "white" ? second : null
-    }
-
-    rows.push(row)
+    moveRows.at(-1)[group.color] = group
   }
-
-  return rows
+  return { plyGroups, moveRows }
 }
 
 export function finalTimestampForGroup(group) {

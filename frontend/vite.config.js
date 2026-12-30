@@ -49,7 +49,10 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     minify: "terser",
     terserOptions: {
-      compress: { passes: 3 },
+      // Vite targets Safari 16.4 and later. Skip legacy scoping workarounds
+      // and inline only simple functions to keep the eager bundle small.
+      safari10: false,
+      compress: { passes: 3, inline: 1 },
       // Keep Terser's notices, but leave Vitest's coverage directives in the test build.
       format: { comments: /@copyright|@lic|@cc_on|^\**!|^(?!\s*v8 ignore).*@preserve/is },
     },

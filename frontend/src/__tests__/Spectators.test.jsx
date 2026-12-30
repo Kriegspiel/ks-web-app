@@ -5,13 +5,16 @@ import { PublicGames, SpectatorControls } from "../components/Spectators"
 import WatchPage from "../pages/WatchPage"
 import { buildCampaignVisitPayload } from "../attribution"
 
-const auth = vi.hoisted(() => ({ user: null, bootstrapping: false }))
+const auth = vi.hoisted(() => ({ user: null, bootstrapping: false, playAsGuest: vi.fn() }))
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => auth }))
 
 const getProfile = vi.hoisted(() => vi.fn())
-vi.mock("../services/api", () => ({ userApi: { getProfile } }))
+const getGameReview = vi.hoisted(() => vi.fn())
+const getGamePublicStatus = vi.hoisted(() => vi.fn())
+vi.mock("../services/api", () => ({ userApi: { getProfile }, getGameReview, getGamePublicStatus }))
 
 const fetchMock = vi.fn()
+const loadSvg = vi.fn()
 const send = value => ({ ok: true, json: async () => value })
 const next = value => fetchMock.mockResolvedValueOnce(send(value))
 const tick = async (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -22,6 +25,14 @@ const position = {
   boards: { white: "8/8/8/8/8/8/8/4K3", black: "4k3/8/8/8/8/8/8/8", full: "4k3/8/8/8/8/8/8/4K3" },
   clock: { white_remaining: 1500, black_remaining: 1500, active_color: null },
 }
+const archive = {
+  game: {
+    ...item, state: "completed", created_at: "2026-04-05T12:00:00Z", updated_at: "2026-04-05T12:03:12Z",
+    white: { username: "Anna" }, black: { username: "Bo", role: "bot" },
+    result: { winner: "black", reason: "checkmate" }, rating_snapshot: { overall: { black_before: 1472 } },
+  },
+  transcript: { moves: [{ ply: 1, color: "white", uci: "e2e4", move_done: true, answer: { main: "REGULAR_MOVE" } }] },
+}
 function watch() {
   return render(<MemoryRouter initialEntries={["/game/ABC234/watch#token"]}>
     <Routes><Route path="/game/:gameCode/watch" element={<WatchPage />} /></Routes>
@@ -30,9 +41,15 @@ function watch() {
 beforeEach(() => {
   vi.useFakeTimers()
   getProfile.mockReset()
+  getGameReview.mockReset()
+  getGamePublicStatus.mockReset()
+  auth.playAsGuest.mockReset()
+  auth.actionError = ""
   auth.user = null
   auth.bootstrapping = false
-  vi.stubGlobal("fetch", fetchMock.mockReset().mockImplementation(() => new Promise(() => {})))
+  fetchMock.mockReset().mockImplementation(() => new Promise(() => {}))
+  loadSvg.mockReset().mockResolvedValue({ ok: true, text: async () => "<svg/>" })
+  vi.stubGlobal("fetch", (url, options) => (url.endsWith(".svg") ? loadSvg : fetchMock)(url, options))
 })
 afterEach(() => {
   cleanup()
@@ -401,6 +418,7 @@ describe("spectator access", () => {
     next({ status: "pending" })
     fetchMock.mockRejectedValueOnce(new Error("offline"))
     next({ status: "ended" })
+    getGameReview.mockRejectedValueOnce({ status: 404 })
     watch()
     await tick()
     fireEvent.click(screen.getByText("Request approval"))
@@ -413,6 +431,160 @@ describe("spectator access", () => {
     expect(screen.getByText(/Connection lost/)).toBeInTheDocument()
     await tick(2500)
     expect(screen.getByText(/no longer live/)).toBeInTheDocument()
+  })
+
+  it("replaces live play with a named result, in-place replay, final details and delayed awards", async () => {
+    auth.user = { role: "user", username: "Carol" }
+    next(position)
+    let finish
+    fetchMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    next({ status: "pending" })
+    next({ status: "ready", population: 50, groups: [{
+      username: "Bo", color: "black", items: [{ id: "knightfall", name: "Knightfall", level: 1, holders: 8 }],
+    }] })
+    getGameReview.mockResolvedValueOnce(archive)
+    watch()
+    await tick(5)
+    expect(screen.getByText("Following live")).toBeVisible()
+    expect(getGameReview).not.toHaveBeenCalled()
+    finish(send({ status: "ended" }))
+    await tick()
+    expect(screen.getByText("Game ended · 0–1")).toBeVisible()
+    expect(screen.getByRole("heading", { name: "Bo wins by checkmate" })).toBeVisible()
+    expect(screen.queryByText("Following live")).toBeNull()
+    expect(screen.queryByRole("grid")).toBeNull()
+    const stats = screen.getByRole("region", { name: "Game stats" })
+    expect(stats).toHaveTextContent("Black wins by checkmate")
+    expect(stats).toHaveTextContent("Finished")
+    expect(stats).toHaveTextContent("3m 12s")
+    expect(within(stats).getAllByText("At game")).toHaveLength(2)
+    expect(within(stats).getByText("1472")).toBeVisible()
+    expect(screen.queryByText("Achievements earned")).toBeNull()
+    await tick(450)
+    expect(screen.getByRole("region", { name: "Achievements earned" })).toHaveTextContent("Bo’s achievements · black")
+    expect(screen.getByText("Knightfall")).toBeVisible()
+    expect(loadSvg).toHaveBeenCalledTimes(12)
+    expect(screen.getByText(/offline in this tab/)).toBeVisible()
+    // The archive already contains every position. Replaying requires no more API calls.
+    const button = screen.getByRole("button", { name: "Review game" })
+    expect(button).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(button)
+    expect(button).toHaveAttribute("aria-expanded", "true")
+    expect(document.querySelector(".piece__image")).toHaveAttribute("src", "data:image/svg+xml,%3Csvg%2F%3E")
+    expect(screen.getByRole("grid")).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Next" }))
+    expect(screen.getByLabelText("Replay position counter")).toHaveTextContent("1W/1W")
+    fireEvent.click(screen.getByRole("tab", { name: "Black bottom" }))
+    fireEvent.click(screen.getByRole("button", { name: "Hide replay" }))
+    expect(screen.queryByRole("grid")).toBeNull()
+    expect(screen.getByText("Knightfall")).toBeVisible()
+    await tick(5000)
+    expect(getGameReview).toHaveBeenCalledWith("ABC234")
+    expect(getGameReview).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "/api/game/ABC234/watch", "/api/game/ABC234/watch",
+      "/api/game/ABC234/achievements", "/api/game/ABC234/achievements",
+    ])
+    expect(getGamePublicStatus).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ winner: "white", reason: "resignation" }, "Game ended · 1–0", "Anna wins by resignation"],
+    [{ winner: null, reason: "insufficient" }, "Game ended · ½–½", "Draw by insufficient material"],
+    [null, "Game ended", "Result unavailable"],
+  ])("opens a completed watch link under a guest session for %j", async (result, label, title) => {
+    auth.user = { role: "guest", username: "Guest" }
+    next({ status: "ended" })
+    next({ status: "ready", groups: [] })
+    getGameReview.mockResolvedValueOnce({ ...archive, game: { ...archive.game, result } })
+    watch()
+    await tick()
+    expect(screen.getByText(label)).toBeVisible()
+    expect(screen.getByRole("heading", { name: title, level: 1 })).toBeVisible()
+    expect(screen.queryByText("Achievements earned")).toBeNull()
+    expect(screen.getByRole("button", { name: "Review game" })).toBeVisible()
+  })
+
+  it("retains the online replay when a piece fails to load and discards late image responses", async () => {
+    auth.user = { role: "user", username: "Carol" }
+    getGameReview.mockResolvedValue(archive)
+    loadSvg.mockResolvedValueOnce({ ok: false })
+    next({ status: "ended" })
+    const first = watch()
+    await tick()
+    expect(screen.queryByText(/offline in this tab/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Review game" }))
+    expect(document.querySelector(".piece__image").src).toMatch(/svg$/)
+    first.unmount()
+
+    let finish
+    loadSvg.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    next({ status: "ended" })
+    const second = watch()
+    await tick()
+    second.unmount()
+    expect(loadSvg.mock.lastCall[1].signal.aborted).toBe(true)
+    finish({ ok: true, text: async () => "<svg/>" })
+    await tick()
+  })
+
+  it("checks only public completion before offering a choice of guest access or sign-in", async () => {
+    next({ status: "ended" })
+    getGamePublicStatus.mockResolvedValueOnce({ state: "completed" })
+    auth.actionError = "Unable to start a guest session."
+    auth.playAsGuest.mockRejectedValueOnce(new Error())
+    watch()
+    await tick()
+    expect(getGamePublicStatus).toHaveBeenCalledWith("ABC234")
+    expect(screen.getByText("The replay is ready")).toBeVisible()
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/login")
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toBeVisible()
+    expect(auth.playAsGuest).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Continue as guest" }))
+    await tick()
+    expect(auth.playAsGuest).toHaveBeenCalledOnce()
+    expect(screen.getByRole("alert")).toHaveTextContent(auth.actionError)
+    expect(getGameReview).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not promise a replay for a waiting game or a missing code and rechecks on retry", async () => {
+    next({ status: "ended" })
+    next({ status: "ended" })
+    next({ status: "ended" })
+    getGamePublicStatus.mockResolvedValueOnce({ state: "waiting" })
+      .mockRejectedValueOnce({ status: 404 }).mockResolvedValueOnce({ state: "completed" })
+    watch()
+    await tick()
+    expect(screen.getByText(/no longer live/)).toBeVisible()
+    expect(screen.queryByText("Game ended")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await tick()
+    expect(screen.getByRole("link", { name: "Back to lobby" })).toHaveAttribute("href", "/lobby")
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await tick()
+    expect(screen.getByText("The replay is ready")).toBeVisible()
+    expect(getGameReview).not.toHaveBeenCalled()
+  })
+
+  it("keeps terminal state after a late approval response and ignores a stale archive failure", async () => {
+    auth.user = { role: "user", username: "Carol" }
+    next({ status: "approval" })
+    let approve, reject
+    fetchMock.mockImplementationOnce(() => new Promise(r => { approve = r }))
+    next({ status: "ended" })
+    getGameReview.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    const view = watch()
+    await tick()
+    fireEvent.click(screen.getByText("Request approval"))
+    await tick(2500)
+    approve(send({ status: "pending" }))
+    await tick()
+    expect(screen.getByText("Checking the final result…")).toBeVisible()
+    view.unmount()
+    reject(new Error("stale"))
+    await tick()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it("ignores late results and rejected requests after navigating away", async () => {

@@ -7,14 +7,14 @@ import Timestamp from "../components/Timestamp"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router"
 import GameStats, { PlayerStats } from "../components/GameStats"
 import ChessBoard from "../components/ChessBoard.jsx"
 import { PIECE_ASSETS } from "../components/chessboard"
 import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, overlaysForPlyGroup, pieceAtFenSquare } from "../utils/replayOverlays"
 import { useAuth } from "../hooks/useAuth"
-import { getGameReview } from "../services/api"
+import { useGameReview } from "../hooks/useGameReview"
 import { formatClock } from "./gameClock"
 import "./Review.css"
 
@@ -198,7 +198,7 @@ function replayMaterialStatus({ moves, selectedPlyGroup, ruleVariant, fullFen })
   }
 }
 
-function ReviewReservePieces({ color, reserve }) {
+function ReviewReservePieces({ color, reserve, pieces = PIECE_ASSETS }) {
   const hasReserve = DROP_PIECES.some((piece) => reserveCountForPiece(reserve, piece) > 0)
 
   return (
@@ -215,7 +215,7 @@ function ReviewReservePieces({ color, reserve }) {
               aria-label={`${DROP_PIECE_LABELS[piece]} reserve piece (${count})`}
               title={`${DROP_PIECE_LABELS[piece]} · ${count}`}
             >
-              <img src={PIECE_ASSETS[reserveAssetKey(piece, color)]} alt="" draggable="false" />
+              <img src={pieces[reserveAssetKey(piece, color)]} alt="" draggable="false" />
               <span>{count}</span>
             </div>
           )
@@ -357,78 +357,85 @@ export const __reviewPageInternals = Object.freeze({
   scrollReviewLogElement,
 })
 
-/* v8 ignore start -- @preserve covered by Review RTL tests; v8 cannot usefully account for every React event/timing branch in this component body. */
 export default function ReviewPage() {
   const { gameCode, gameId } = useParams()
-  const gameRef = gameCode ?? gameId ?? ""
+  const gameRef = gameCode ?? gameId
+  return <GameReview key={gameRef} gameRef={gameRef} />
+}
+
+function GameReview({ gameRef }) {
   const { user } = useAuth()
 
-  const [moves, setMoves] = useState([])
-  const [game, setGame] = useState(null)
-  const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const { review, error } = useGameReview(gameRef)
+  const signedInAs = user?.username ?? user?.email ?? "player"
+
+  return (
+    <main className="page-shell review-page" aria-live="polite">
+      <div className="review-page__header">
+        <div className="review-page__header-main">
+          <h1>Game review</h1>
+          {user?.can_use_tutor === true ? (
+            <Link className="button-link button-link--primary review-page__tutor-link" to={`/game/${encodeURIComponent(gameRef)}/review/tutor`}>
+              Discuss with Tutor
+              <span>Personal alpha</span>
+            </Link>
+          ) : null}
+        </div>
+        <p className="review-page__signed-in">Signed in as {signedInAs}.</p>
+      </div>
+
+      {!review && !error ? <p className="review-page__notice">Loading transcript…</p> : null}
+      {error ? <p className="auth-error" role="alert">{error}</p> : null}
+
+      {review && <ReviewContent gameRef={gameRef} review={review} />}
+    </main>
+  )
+}
+
+export function ReviewContent({ gameRef, review, showBoard = true, pieces }) {
+  const { user } = useAuth()
+  const { game, transcript } = review
+  return (
+    <>
+      {showBoard && <ReviewBoard transcript={transcript} game={game} pieces={pieces} />}
+      {game && (
+        <GameStats code={game.game_code ?? gameRef} ruleVariant={game.rule_variant} details={[
+          ["Result", formatResult(game.result)],
+          ["Started", <Timestamp key="started" value={game.created_at} />],
+          ["Finished", <Timestamp key="finished" value={game.updated_at} />],
+          ["Duration", formatDuration(game.created_at, game.updated_at)],
+        ]}>
+          {["white", "black"].map(color => (
+            <PlayerStats key={color} color={color} player={game[color]}
+              ratings={normalizeRatings(game[color])} atGame={snapshotRatingsForColor(game, color)} />
+          ))}
+        </GameStats>
+      )}
+      {game && <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} />}
+    </>
+  )
+}
+
+/* v8 ignore start -- @preserve covered by Review RTL tests; v8 cannot usefully account for every React event/timing branch in the replay controls. */
+function ReviewBoard({ transcript, game, pieces }) {
+  const { moves } = transcript
   const [currentPly, setCurrentPly] = useState(-1)
   const [perspective, setPerspective] = useState("referee")
-  const [boardOrientation, setBoardOrientation] = useState("white")
+  const [boardOrientation, setBoardOrientation] = useState(transcript.viewer_color === "black" ? "black" : "white")
   const [reviewCardHeight, setReviewCardHeight] = useState(null)
-  const [isMobileReviewLog, setIsMobileReviewLog] = useState(() => isMobileReviewViewport())
+  const [isMobileReviewLog, setIsMobileReviewLog] = useState(isMobileReviewViewport)
   const [reviewLogDrawerOpen, setReviewLogDrawerOpen] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const boardColumnRef = useRef(null)
   const moveRowsRef = useRef(null)
   const reviewLogCloseButtonRef = useRef(null)
-  const maxGroupIndexRef = useRef(-1)
 
-  useEffect(() => {
-    let active = true
-
-    async function load() {
-      setLoading(true)
-      setError("")
-
-      try {
-        const review = await getGameReview(gameRef)
-        if (!active) {
-          return
-        }
-
-        const transcript = review?.transcript
-        const game = review?.game
-        if (!Array.isArray(transcript?.moves)) {
-          setError("Replay transcript is unavailable.")
-          return
-        }
-
-        const initialOrientation = transcript?.viewer_color === "black" ? "black" : "white"
-        setMoves(transcript.moves)
-        setBoardOrientation(initialOrientation)
-        setGame(game ?? null)
-        setResult(game?.result ?? null)
-      } catch (requestError) {
-        if (active) {
-          setError(requestError?.message ?? "Unable to load review page right now.")
-        }
-      } finally {
-        if (active) {
-          setLoading(false)
-        }
-      }
-    }
-
-    load()
-
-    return () => {
-      active = false
-    }
-  }, [gameRef])
-
-  const plyGroups = useMemo(() => reviewLog.buildPlyGroups(moves, game?.rule_variant), [moves, game?.rule_variant])
-  const moveRows = useMemo(() => reviewLog.buildMoveRows(moves, game?.rule_variant), [moves, game?.rule_variant])
+  const { plyGroups, moveRows } = useMemo(
+    () => reviewLog.buildReviewLog(moves, game?.rule_variant), [moves, game?.rule_variant],
+  )
   const reviewLogSummary = useMemo(() => formatReviewLogSummary(moveRows), [moveRows])
-  const maxGroupIndex = Math.max(plyGroups.length - 1, -1)
-  const finalGroup = maxGroupIndex >= 0 ? plyGroups[maxGroupIndex] : null
-  maxGroupIndexRef.current = maxGroupIndex
+  const maxGroupIndex = plyGroups.length - 1
+  const finalGroup = plyGroups.at(-1)
 
   const scrollSelectedPlyIntoView = useCallback((behavior = "smooth") => {
     const container = moveRowsRef.current
@@ -470,13 +477,13 @@ export default function ReviewPage() {
     }
   }, [isMobileReviewLog])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function onKeyDown(event) {
       if (event.key === "ArrowLeft") {
         setCurrentPly((prev) => Math.max(-1, prev - 1))
       }
       if (event.key === "ArrowRight") {
-        setCurrentPly((prev) => Math.min(maxGroupIndexRef.current, prev + 1))
+        setCurrentPly((prev) => Math.min(maxGroupIndex, prev + 1))
       }
     }
 
@@ -484,13 +491,9 @@ export default function ReviewPage() {
     return () => {
       window.removeEventListener("keydown", onKeyDown)
     }
-  }, [])
+  }, [maxGroupIndex])
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return undefined
-    }
-
     const syncMobileReviewLog = () => {
       setIsMobileReviewLog(isMobileReviewViewport())
     }
@@ -507,10 +510,6 @@ export default function ReviewPage() {
       setReviewLogDrawerOpen(false)
     }
   }, [isMobileReviewLog, reviewLogDrawerOpen])
-
-  useEffect(() => {
-    setReviewLogDrawerOpen(false)
-  }, [gameRef])
 
   useEffect(() => {
     if (!reviewLogDrawerOpen || typeof document === "undefined") {
@@ -532,11 +531,6 @@ export default function ReviewPage() {
   }, [reviewLogDrawerOpen])
 
   useEffect(() => {
-    if (loading || error) {
-      setReviewCardHeight(null)
-      return undefined
-    }
-
     const boardCard = boardColumnRef.current
     if (!(boardCard instanceof HTMLElement)) {
       return undefined
@@ -596,7 +590,7 @@ export default function ReviewPage() {
         mediaQuery?.removeListener?.(measureBoardCard)
       }
     }
-  }, [error, loading])
+  }, [])
 
   useEffect(() => {
     scrollSelectedPlyIntoView()
@@ -629,11 +623,6 @@ export default function ReviewPage() {
       return undefined
     }
 
-    if (maxGroupIndex < 0) {
-      setIsPlaying(false)
-      return undefined
-    }
-
     if (currentPly >= maxGroupIndex) {
       setIsPlaying(false)
       return undefined
@@ -648,15 +637,10 @@ export default function ReviewPage() {
     }
   }, [currentPly, isPlaying, maxGroupIndex])
 
-  const selectedPlyGroup = currentPly >= 0 ? plyGroups[currentPly] ?? null : null
-  const boardFen = useMemo(
-    () => reviewLog.fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, perspective),
-    [moves, selectedPlyGroup, perspective],
-  )
-  const fullBoardFen = useMemo(
-    () => reviewLog.fenForPly(moves, selectedPlyGroup?.lastPly ?? 0, "referee"),
-    [moves, selectedPlyGroup],
-  )
+  const selectedPlyGroup = plyGroups[currentPly]
+  const ply = selectedPlyGroup?.lastPly ?? 0
+  const boardFen = reviewLog.fenForPly(moves, ply, perspective)
+  const fullBoardFen = reviewLog.fenForPly(moves, ply, "referee")
   const previousBoardFen = useMemo(
     () => reviewLog.previousFullFenForPlyGroup(moves, selectedPlyGroup),
     [moves, selectedPlyGroup],
@@ -665,7 +649,7 @@ export default function ReviewPage() {
     () => reviewLog.reviewOverlays(selectedPlyGroup, previousBoardFen, perspective),
     [selectedPlyGroup, previousBoardFen, perspective],
   )
-  const counterLabel = selectedPlyGroup ? reviewLog.formatPerspectiveLabel(selectedPlyGroup) : "Start"
+  const counterLabel = reviewLog.formatPerspectiveLabel(selectedPlyGroup)
   const maxCounterLabel = finalGroup ? reviewLog.formatPerspectiveLabel(finalGroup) : "0W"
   const replayMaterial = useMemo(
     () => replayMaterialStatus({
@@ -693,30 +677,11 @@ export default function ReviewPage() {
     }),
     [game?.created_at, game?.time_control, moves, selectedPlyGroup],
   )
-  const startedAt = <Timestamp value={game?.created_at} />
-  const endedAt = <Timestamp value={game?.updated_at} />
-  const duration = formatDuration(game?.created_at, game?.updated_at)
-  const signedInAs = user?.username ?? user?.email ?? "player"
   const isCrazyKrieg = game?.rule_variant === "crazykrieg"
 
-  function goToFirstPly() {
+  function goToPly(index) {
     setIsPlaying(false)
-    setCurrentPly(-1)
-  }
-
-  function goToPreviousPly() {
-    setIsPlaying(false)
-    setCurrentPly((previousPly) => Math.max(-1, previousPly - 1))
-  }
-
-  function goToNextPly() {
-    setIsPlaying(false)
-    setCurrentPly((previousPly) => Math.min(maxGroupIndex, previousPly + 1))
-  }
-
-  function goToLastPly() {
-    setIsPlaying(false)
-    setCurrentPly(maxGroupIndex)
+    setCurrentPly(index)
   }
 
   function togglePlayback() {
@@ -729,223 +694,188 @@ export default function ReviewPage() {
       return
     }
 
-    setCurrentPly((previousPly) => (
-      previousPly >= maxGroupIndex ? 0 : Math.min(maxGroupIndex, previousPly + 1)
-    ))
+    setCurrentPly(currentPly >= maxGroupIndex ? 0 : currentPly + 1)
     setIsPlaying(true)
   }
 
   return (
-    <main className="page-shell review-page" aria-live="polite">
-      <div className="review-page__header">
-        <div className="review-page__header-main">
-          <h1>Game review</h1>
-          {user?.can_use_tutor === true ? (
-            <Link className="button-link button-link--primary review-page__tutor-link" to={`/game/${encodeURIComponent(gameRef)}/review/tutor`}>
-              Discuss with Tutor
-              <span>Personal alpha</span>
-            </Link>
-          ) : null}
-        </div>
-        <p className="review-page__signed-in">Signed in as {signedInAs}.</p>
-      </div>
+    <>
+      <div className="review-page__layout">
+        <section className="review-page__board-column" ref={boardColumnRef}>
+          <BoardViewControls
+            label="Replay"
+            perspective={perspective}
+            setPerspective={setPerspective}
+            boardOrientation={boardOrientation}
+            setBoardOrientation={setBoardOrientation}
+          />
 
-      {loading ? <p className="review-page__notice">Loading transcript…</p> : null}
-      {error ? <p className="auth-error" role="alert">{error}</p> : null}
+          <ChessBoard
+            pieceAssets={pieces}
+            boardFen={boardFen}
+            orientation={boardOrientation}
+            captureSquares={overlayState.captureSquares}
+            overlayArrows={overlayState.arrows}
+            overlayBadges={overlayState.badges}
+            disabled
+          />
 
-      {!loading && !error ? (
-        <>
-        <div className="review-page__layout">
-          <section className="review-page__board-column" ref={boardColumnRef}>
-            <BoardViewControls
-              label="Replay"
-              perspective={perspective}
-              setPerspective={setPerspective}
-              boardOrientation={boardOrientation}
-              setBoardOrientation={setBoardOrientation}
-            />
+          <div className="review-page__replay-controls" role="group" aria-label="Replay controls">
+            <div className="review-page__replay-control-group review-page__replay-control-group--left">
+              <button type="button" aria-label="First" title="First" onClick={() => goToPly(-1)} disabled={currentPly < 0}>
+                <span aria-hidden="true">≪</span>
+              </button>
+              <button type="button" aria-label="Prev" title="Prev" onClick={() => goToPly(currentPly - 1)} disabled={currentPly < 0}>
+                <span aria-hidden="true">‹</span>
+              </button>
+            </div>
+            <div className="review-page__replay-control-center">
+              <span className="review-page__replay-counter" aria-label="Replay position counter">
+                {counterLabel}/{maxCounterLabel}
+              </span>
+              <button
+                type="button"
+                className="review-page__play-button"
+                aria-label={isPlaying ? "Pause replay" : "Play replay"}
+                aria-pressed={isPlaying}
+                onClick={togglePlayback}
+                disabled={maxGroupIndex < 0}
+              >
+                <span aria-hidden="true">{isPlaying ? "❚❚" : "▶"}</span>
+              </button>
+            </div>
+            <div className="review-page__replay-control-group review-page__replay-control-group--right">
+              <button type="button" aria-label="Next" title="Next" onClick={() => goToPly(currentPly + 1)} disabled={currentPly >= maxGroupIndex}>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" aria-label="Last" title="Last" onClick={() => goToPly(maxGroupIndex)} disabled={currentPly >= maxGroupIndex}>
+                <span aria-hidden="true">≫</span>
+              </button>
+            </div>
+          </div>
 
-            <ChessBoard
-              boardFen={boardFen}
-              orientation={boardOrientation}
-              captureSquares={overlayState.captureSquares}
-              overlayArrows={overlayState.arrows}
-              overlayBadges={overlayState.badges}
-              disabled
-            />
-
-            <div className="review-page__replay-controls" role="group" aria-label="Replay controls">
-              <div className="review-page__replay-control-group review-page__replay-control-group--left">
-                <button type="button" aria-label="First" title="First" onClick={goToFirstPly} disabled={currentPly < 0}>
-                  <span aria-hidden="true">≪</span>
-                </button>
-                <button type="button" aria-label="Prev" title="Prev" onClick={goToPreviousPly} disabled={currentPly < 0}>
-                  <span aria-hidden="true">‹</span>
-                </button>
+          <div className="review-page__board-meta">
+            <div className="review-page__clocks" aria-label="Replay time remaining">
+              <div className="review-page__clock">
+                <span className="review-page__clock-label">White remaining</span>
+                <strong className="review-page__clock-time">{formatClock(replayClock.white)}</strong>
               </div>
-              <div className="review-page__replay-control-center">
-                <span className="review-page__replay-counter" aria-label="Replay position counter">
-                  {counterLabel}/{maxCounterLabel}
-                </span>
-                <button
-                  type="button"
-                  className="review-page__play-button"
-                  aria-label={isPlaying ? "Pause replay" : "Play replay"}
-                  aria-pressed={isPlaying}
-                  onClick={togglePlayback}
-                  disabled={maxGroupIndex < 0}
-                >
-                  <span aria-hidden="true">{isPlaying ? "❚❚" : "▶"}</span>
-                </button>
-              </div>
-              <div className="review-page__replay-control-group review-page__replay-control-group--right">
-                <button type="button" aria-label="Next" title="Next" onClick={goToNextPly} disabled={currentPly >= maxGroupIndex}>
-                  <span aria-hidden="true">›</span>
-                </button>
-                <button type="button" aria-label="Last" title="Last" onClick={goToLastPly} disabled={currentPly >= maxGroupIndex}>
-                  <span aria-hidden="true">≫</span>
-                </button>
+              <div className="review-page__clock">
+                <span className="review-page__clock-label">Black remaining</span>
+                <strong className="review-page__clock-time">{formatClock(replayClock.black)}</strong>
               </div>
             </div>
-
-            <div className="review-page__board-meta">
-              <div className="review-page__clocks" aria-label="Replay time remaining">
-                <div className="review-page__clock">
-                  <span className="review-page__clock-label">White remaining</span>
-                  <strong className="review-page__clock-time">{formatClock(replayClock.white)}</strong>
-                </div>
-                <div className="review-page__clock">
-                  <span className="review-page__clock-label">Black remaining</span>
-                  <strong className="review-page__clock-time">{formatClock(replayClock.black)}</strong>
-                </div>
-              </div>
-              <section className="review-page__piece-status" aria-label="Replay material status">
-                <div className="review-page__piece-side" aria-label="White material view">
+            <section className="review-page__piece-status" aria-label="Replay material status">
+              <div className="review-page__piece-side" aria-label="White material view">
+                <p className="review-page__piece-line">
+                  <span className="review-page__piece-label">Black pieces remain:</span>{" "}
+                  <span className="review-page__piece-value">{replayMaterial.black.piecesRemaining}</span>
+                </p>
+                {replayMaterial.black.pawnsCaptured !== null ? (
                   <p className="review-page__piece-line">
-                    <span className="review-page__piece-label">Black pieces remain:</span>{" "}
-                    <span className="review-page__piece-value">{replayMaterial.black.piecesRemaining}</span>
+                    <span className="review-page__piece-label">Black pawns captured:</span>{" "}
+                    <span className="review-page__piece-value">{replayMaterial.black.pawnsCaptured}</span>
                   </p>
-                  {replayMaterial.black.pawnsCaptured !== null ? (
-                    <p className="review-page__piece-line">
-                      <span className="review-page__piece-label">Black pawns captured:</span>{" "}
-                      <span className="review-page__piece-value">{replayMaterial.black.pawnsCaptured}</span>
-                    </p>
-                  ) : null}
-                  {isCrazyKrieg ? (
-                    <ReviewReservePieces color="white" reserve={replayReserves.white} />
-                  ) : null}
-                </div>
-                <div className="review-page__piece-side" aria-label="Black material view">
+                ) : null}
+                {isCrazyKrieg ? (
+                  <ReviewReservePieces pieces={pieces} color="white" reserve={replayReserves.white} />
+                ) : null}
+              </div>
+              <div className="review-page__piece-side" aria-label="Black material view">
+                <p className="review-page__piece-line">
+                  <span className="review-page__piece-label">White pieces remain:</span>{" "}
+                  <span className="review-page__piece-value">{replayMaterial.white.piecesRemaining}</span>
+                </p>
+                {replayMaterial.white.pawnsCaptured !== null ? (
                   <p className="review-page__piece-line">
-                    <span className="review-page__piece-label">White pieces remain:</span>{" "}
-                    <span className="review-page__piece-value">{replayMaterial.white.piecesRemaining}</span>
+                    <span className="review-page__piece-label">White pawns captured:</span>{" "}
+                    <span className="review-page__piece-value">{replayMaterial.white.pawnsCaptured}</span>
                   </p>
-                  {replayMaterial.white.pawnsCaptured !== null ? (
-                    <p className="review-page__piece-line">
-                      <span className="review-page__piece-label">White pawns captured:</span>{" "}
-                      <span className="review-page__piece-value">{replayMaterial.white.pawnsCaptured}</span>
-                    </p>
-                  ) : null}
-                  {isCrazyKrieg ? (
-                    <ReviewReservePieces color="black" reserve={replayReserves.black} />
-                  ) : null}
-                </div>
-              </section>
-            </div>
-          </section>
+                ) : null}
+                {isCrazyKrieg ? (
+                  <ReviewReservePieces pieces={pieces} color="black" reserve={replayReserves.black} />
+                ) : null}
+              </div>
+            </section>
+          </div>
+        </section>
 
-          <aside
-            className="review-page__log-column"
-            style={!isMobileReviewLog && reviewCardHeight ? { height: `${reviewCardHeight}px` } : undefined}
-          >
-            <div className="review-page__log-header">
-              <div>
-                <h2>Referee log</h2>
-                {isMobileReviewLog ? <p className="review-page__log-summary">{reviewLogSummary}</p> : null}
-              </div>
-              {isMobileReviewLog && moveRows.length ? (
-                <button
-                  type="button"
-                  className="review-page__log-open"
-                  onClick={() => setReviewLogDrawerOpen(true)}
-                  aria-label="Open referee log"
-                >
-                  Open
-                </button>
-              ) : null}
+        <aside
+          className="review-page__log-column"
+          style={!isMobileReviewLog && reviewCardHeight ? { height: `${reviewCardHeight}px` } : undefined}
+        >
+          <div className="review-page__log-header">
+            <div>
+              <h2>Referee log</h2>
+              {isMobileReviewLog ? <p className="review-page__log-summary">{reviewLogSummary}</p> : null}
             </div>
-            {!isMobileReviewLog ? (
-              <div className="review-page__log-frame">
-                {moveRows.length ? (
-                  <ReviewMoveRows
-                    gameCreatedAt={game?.created_at}
-                    moveRows={moveRows}
-                    moveRowsRef={moveRowsRef}
-                    onSelectMove={handleSelectReviewMove}
-                    selectedPlyGroup={selectedPlyGroup}
-                  />
-                ) : (
-                  <p className="review-page__log-empty">No referee entries yet.</p>
-                )}
-              </div>
+            {isMobileReviewLog && moveRows.length ? (
+              <button
+                type="button"
+                className="review-page__log-open"
+                onClick={() => setReviewLogDrawerOpen(true)}
+                aria-label="Open referee log"
+              >
+                Open
+              </button>
             ) : null}
-          </aside>
-        </div>
-        {isMobileReviewLog && reviewLogDrawerOpen ? (
-          <div className="review-page__log-drawer" role="presentation" onClick={() => setReviewLogDrawerOpen(false)}>
-            <div className="review-page__log-drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="review-log-dialog-title" onClick={(event) => event.stopPropagation()}>
-              <div className="review-page__log-drawer-header">
-                <div className="review-page__log-drawer-title">
-                  <h2 id="review-log-dialog-title">Referee log</h2>
-                  <p>{reviewLogSummary}</p>
-                </div>
-                <div className="review-page__log-drawer-actions">
-                  <button type="button" className="review-page__log-drawer-current" onClick={() => scrollSelectedPlyIntoView("auto")}>
-                    Current
-                  </button>
-                  <button
-                    type="button"
-                    className="review-page__log-drawer-close"
-                    onClick={() => setReviewLogDrawerOpen(false)}
-                    aria-label="Close referee log"
-                    ref={reviewLogCloseButtonRef}
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
+          </div>
+          {!isMobileReviewLog ? (
+            <div className="review-page__log-frame">
               {moveRows.length ? (
-                <div className="review-page__log-drawer-body" role="log" aria-label="Referee log" ref={moveRowsRef}>
-                  <ReviewMoveRows
-                    gameCreatedAt={game?.created_at}
-                    moveRows={moveRows}
-                    onSelectMove={handleSelectReviewMove}
-                    selectedPlyGroup={selectedPlyGroup}
-                  />
-                </div>
+                <ReviewMoveRows
+                  gameCreatedAt={game?.created_at}
+                  moveRows={moveRows}
+                  moveRowsRef={moveRowsRef}
+                  onSelectMove={handleSelectReviewMove}
+                  selectedPlyGroup={selectedPlyGroup}
+                />
               ) : (
                 <p className="review-page__log-empty">No referee entries yet.</p>
               )}
             </div>
+          ) : null}
+        </aside>
+      </div>
+      {isMobileReviewLog && reviewLogDrawerOpen ? (
+        <div className="review-page__log-drawer" role="presentation" onClick={() => setReviewLogDrawerOpen(false)}>
+          <div className="review-page__log-drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="review-log-dialog-title" onClick={(event) => event.stopPropagation()}>
+            <div className="review-page__log-drawer-header">
+              <div className="review-page__log-drawer-title">
+                <h2 id="review-log-dialog-title">Referee log</h2>
+                <p>{reviewLogSummary}</p>
+              </div>
+              <div className="review-page__log-drawer-actions">
+                <button type="button" className="review-page__log-drawer-current" onClick={() => scrollSelectedPlyIntoView("auto")}>
+                  Current
+                </button>
+                <button
+                  type="button"
+                  className="review-page__log-drawer-close"
+                  onClick={() => setReviewLogDrawerOpen(false)}
+                  aria-label="Close referee log"
+                  ref={reviewLogCloseButtonRef}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            {moveRows.length ? (
+              <div className="review-page__log-drawer-body" role="log" aria-label="Referee log" ref={moveRowsRef}>
+                <ReviewMoveRows
+                  gameCreatedAt={game?.created_at}
+                  moveRows={moveRows}
+                  onSelectMove={handleSelectReviewMove}
+                  selectedPlyGroup={selectedPlyGroup}
+                />
+              </div>
+            ) : (
+              <p className="review-page__log-empty">No referee entries yet.</p>
+            )}
           </div>
-        ) : null}
-        </>
+        </div>
       ) : null}
-      {!loading && !error && game ? (
-        <GameStats code={game.game_code ?? gameRef} ruleVariant={game.rule_variant} details={[
-          ["Result", formatResult(result)],
-          ["Started", startedAt],
-          ["Finished", endedAt],
-          ["Duration", duration],
-        ]}>
-          {["white", "black"].map(color => (
-            <PlayerStats key={color} color={color} player={game[color]}
-              ratings={normalizeRatings(game[color])} atGame={snapshotRatingsForColor(game, color)} />
-          ))}
-        </GameStats>
-      ) : null}
-      {!loading && !error && game ? <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} /> : null}
-    </main>
+    </>
   )
 }
 /* v8 ignore stop -- @preserve */

@@ -7,10 +7,11 @@ import { userApi } from "../services/api"
 import { normalizeRatings } from "../utils/gameSummary"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import {
-  buildMoveRows, fenForPerspective, fenForPly, moveAnnouncements, moveTurnStartAnnouncement,
+  buildReviewLog, fenForPerspective, fenForPly, moveAnnouncements, moveTurnStartAnnouncement,
   previousFullFenForPlyGroup, reviewOverlays,
 } from "../utils/reviewLog"
 import ChessBoard from "../components/ChessBoard"
+import FinishedWatch from "./FinishedWatch"
 import { useAuth } from "../hooks/useAuth"
 import { spectatorRequest } from "../services/spectators"
 import { formatRuleVariant } from "../utils/rules"
@@ -100,12 +101,11 @@ function LiveBoard({ game }) {
   const log = useRef(null)
   const board = useRef(null)
   const { moves } = game
-  const rows = useMemo(() => buildMoveRows(moves, game.rule_variant), [moves, game.rule_variant])
+  const { plyGroups, moveRows } = useMemo(() => buildReviewLog(moves, game.rule_variant), [moves, game.rule_variant])
   const latest = moves.length
   const ply = pinned ?? latest
   const live = pinned === null
-  const selected = rows.flatMap(row => [row.white, row.black])
-    .find(group => group && group.firstPly <= ply && group.lastPly >= ply)
+  const selected = plyGroups.find(group => group.firstPly <= ply && group.lastPly >= ply)
   const attempts = selected && selected.moves.filter(move => move.ply <= ply && move.question_type !== "ASK_ANY")
   const overlay = reviewOverlays(selected && { ...selected, moves: attempts },
     previousFullFenForPlyGroup(moves, selected), perspective)
@@ -181,7 +181,7 @@ function LiveBoard({ game }) {
             </span>
           </div>
           {latest ? (
-            <ReviewMoveRows gameCreatedAt={game.created_at} moveRows={rows} moveRowsRef={log}
+            <ReviewMoveRows gameCreatedAt={game.created_at} moveRows={moveRows} moveRowsRef={log}
               renderPly={group => <WatchTurn key={group.id} group={group} selected={ply} select={selectEntry} />}>
               {nextCall && <li className="watch-hint"><strong>{sides[game.turn]}</strong> · <span>{nextCall}</span></li>}
             </ReviewMoveRows>
@@ -205,7 +205,6 @@ function LiveBoard({ game }) {
 
 const notices = {
   loading: "Connecting to the game…",
-  ended: "This game is no longer live.",
   off: "Spectating is off for this game.",
   link: "Open the spectator link shared by a player to watch this game.",
   participant: "You’re playing in this game.",
@@ -214,7 +213,7 @@ const notices = {
   reconnecting: "Connection lost. Checking access again…",
 }
 
-function Watch({ code, link, user }) {
+function Watch({ code, link, user, retry }) {
   const [game, setGame] = useState({ status: "loading" })
   const [requesting, setRequesting] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -255,7 +254,7 @@ function Watch({ code, link, user }) {
     setFailed(false)
     try {
       await spectatorRequest(path + "/request", {})
-      setGame({ status: "pending" })
+      setGame(current => current.status === "approval" ? { status: "pending" } : current)
     } catch {
       setFailed(true)
     } finally {
@@ -263,6 +262,7 @@ function Watch({ code, link, user }) {
     }
   }
 
+  if (game.status === "ended") return <FinishedWatch code={code} retry={retry} />
   if (game.status === "live") return <LiveBoard game={game} />
   return (
     <>
@@ -281,10 +281,12 @@ function Watch({ code, link, user }) {
 export default function WatchPage() {
   const { gameCode } = useParams()
   const { hash } = useLocation()
+  const [attempt, setAttempt] = useState(0)
   const { user, bootstrapping } = useAuth()
   return (
     <main className="page-shell review-page watch-page">
-      {!bootstrapping && <Watch key={gameCode + hash + user?.username} code={gameCode} link={hash.slice(1)} user={user} />}
+      {!bootstrapping && <Watch key={[gameCode, hash, user?.username, attempt].join("/")}
+        code={gameCode} link={hash.slice(1)} user={user} retry={() => setAttempt(attempt + 1)} />}
     </main>
   )
 }

@@ -1,0 +1,97 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router"
+import { PIECE_ASSETS } from "../components/chessboard"
+import AuthLegalNotice from "../components/AuthLegalNotice"
+import { useAuth } from "../hooks/useAuth"
+import { useGameReview } from "../hooks/useGameReview"
+import { formatCompletedResult } from "../utils/gameSummary"
+import { ReviewContent } from "./Review"
+
+function FinishBanner({ label, title, message, children }) {
+  return (
+    <header className="watch-finish">
+      <div className="watch-kings" aria-hidden="true">
+        <img src={PIECE_ASSETS.K} alt="" />
+        <img src={PIECE_ASSETS.k} alt="" />
+      </div>
+      <div role="status">
+        <strong>{label}</strong>
+        <h1>{title}</h1>
+        <p>{message}</p>
+      </div>
+      <div className="watch-finish-actions">{children}</div>
+    </header>
+  )
+}
+
+function GuestReview({ code }) {
+  const { playAsGuest, actionLoading, actionError } = useAuth()
+  return (
+    <>
+      <FinishBanner label="Game ended" title="The replay is ready"
+        message="Continue as a guest or sign in to see the result, replay the moves and explore the achievements.">
+        <button type="button" className="button-link--primary" disabled={actionLoading}
+          onClick={() => playAsGuest().catch(() => {})}>Continue as guest</button>
+        <Link to="/auth/login" state={{ from: { pathname: `/game/${code}/watch` } }}>Sign in</Link>
+      </FinishBanner>
+      {actionError && <p className="auth-error" role="alert">{actionError}</p>}
+      <AuthLegalNotice />
+    </>
+  )
+}
+
+// Hold the twelve static images with this replay. An HTTP preload can be
+// evicted before a spectator opens the board or switches perspectives.
+function useReplayPieces() {
+  const [pieces, setPieces] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      const entries = await Promise.all(Object.entries(PIECE_ASSETS).map(async ([key, url]) => {
+        const response = await fetch(url, { signal: controller.signal })
+        if (!response.ok) throw Error()
+        return [key, "data:image/svg+xml," + encodeURIComponent(await response.text())]
+      }))
+      if (!controller.signal.aborted) setPieces(Object.fromEntries(entries))
+    }
+    // Ordinary asset URLs still work online if a piece could not be prefetched.
+    load().catch(() => {})
+    return () => controller.abort()
+  }, [])
+  return pieces
+}
+
+function Result({ code, review }) {
+  const [open, setOpen] = useState(false)
+  const pieces = useReplayPieces()
+  const { game } = review
+  const { result } = game
+  const winner = result?.winner
+  const score = winner === "white" ? "1–0" : winner === "black" ? "0–1" : "½–½"
+  return (
+    <>
+      <FinishBanner label={result ? "Game ended · " + score : "Game ended"}
+        title={formatCompletedResult(result, game[winner]?.username)}
+        message={pieces ? "You can replay this game offline in this tab." : "Replay the game at your own pace."}>
+        <button type="button" className="button-link--primary" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span aria-hidden="true">{open ? "▴" : "▶"}</span>{open ? "Hide replay" : "Review game"}
+        </button>
+      </FinishBanner>
+      <ReviewContent gameRef={code} review={review} showBoard={open} pieces={pieces ?? PIECE_ASSETS} />
+    </>
+  )
+}
+
+export default function FinishedWatch({ code, retry }) {
+  const { user } = useAuth()
+  const { review, state, error } = useGameReview(code, !user)
+  if (state === "completed") return user ? <Result code={code} review={review} /> : <GuestReview code={code} />
+  if (!error && !state && !review) return <p role="status">Checking the final result…</p>
+  return (
+    <FinishBanner label="Watch game" title="This game is no longer live"
+      message="We couldn’t find a finished game at this link. Check the game code or try again.">
+      <button type="button" onClick={retry}>Try again</button>
+      <Link to="/lobby">Back to lobby</Link>
+    </FinishBanner>
+  )
+}
