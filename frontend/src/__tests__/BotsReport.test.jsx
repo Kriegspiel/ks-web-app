@@ -9,10 +9,6 @@ vi.mock("../services/api", () => ({
   },
 }))
 
-vi.mock("../components/VersionStamp", () => ({
-  default: () => <div>v. 1.2.48 / v. 1.2.14</div>,
-}))
-
 const { techApi } = await import("../services/api")
 
 function deferredRequest() {

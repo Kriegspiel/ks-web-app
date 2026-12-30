@@ -34,10 +34,6 @@ vi.mock("../hooks/useAuth", () => ({
 vi.mock("../components/ChessBoard.jsx", () => ({
   default: ({ orientation }) => <div className="chess-board" data-orientation={orientation} />,
 }))
-vi.mock("../components/VersionStamp", () => ({
-  default: () => null,
-}))
-
 const game = {
   created_at: "2026-04-05T12:00:00Z",
   updated_at: "2026-04-05T12:03:12Z",

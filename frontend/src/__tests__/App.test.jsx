@@ -54,6 +54,7 @@ vi.mock("../services/api", () => mockApi)
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
 })
 
 beforeEach(() => {
@@ -125,6 +126,19 @@ function renderRoute(path) {
 }
 
 describe("App routes", () => {
+  it.each(["/lobby", "/game/ABC123", "/tournaments/FBC6QE", "/tournaments/history", "/tournaments/mine", "/settings", "/subscription"])(
+    "shows both versions once between main and the shared footer on %s", async path => {
+      mockApi.me.mockResolvedValue({ username: "alice", role: "user" })
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ detail: "Unavailable" }) }))
+      renderRoute(path)
+      await waitFor(() => expect(screen.queryByText("Loading session…")).not.toBeInTheDocument())
+      const stamp = screen.getByText(TEST_VERSION_STAMP)
+      expect(stamp).toHaveClass("page-version")
+      expect(stamp.previousElementSibling).toBe(screen.getByRole("main"))
+      expect(stamp.nextElementSibling).toBe(screen.getByRole("contentinfo"))
+    },
+  )
+
   it("renders_the_default_browser_app_shell", async () => {
     mockApi.me.mockRejectedValueOnce({ status: 401, message: "Unauthorized" })
     window.history.pushState({}, "", "/auth/login")

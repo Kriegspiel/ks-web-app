@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link } from "react-router"
 import TechReportLoadTime from "../components/TechReportLoadTime"
-import VersionStamp from "../components/VersionStamp"
 import { techApi } from "../services/api"
 import "./BotMatrixReport.css"
 import "./Leaderboard.css"
@@ -1126,7 +1125,6 @@ export default function BotMatrixReportPage() {
             </div>
           </section>
 
-          <VersionStamp />
         </>
       ) : null}
     </main>

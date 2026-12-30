@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { AppRoutes } from "../App"
+import { TEST_VERSION_STAMP } from "../version"
 
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({
   isAuthenticated: true, bootstrapping: false,
@@ -60,4 +61,5 @@ it.each([
 ])("opens the correct view without a chunk-loading boundary at %s", (path, text) => {
   open(path)
   expect(screen.getByText(text)).toBeVisible()
+  expect(screen.getByText(TEST_VERSION_STAMP).nextElementSibling).toBe(screen.getByRole("contentinfo"))
 })

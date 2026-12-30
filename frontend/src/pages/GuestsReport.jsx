@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useSearchParams } from "react-router"
 import TechReportLoadTime from "../components/TechReportLoadTime"
-import VersionStamp from "../components/VersionStamp"
 import { techApi } from "../services/api"
 import { formatUtcDate, formatUtcDateTime } from "../utils/dateTime"
 import "./Leaderboard.css"
@@ -604,7 +603,6 @@ export default function GuestsReportPage() {
               </section>
             </>
           )}
-          <VersionStamp />
         </>
       ) : null}
     </main>

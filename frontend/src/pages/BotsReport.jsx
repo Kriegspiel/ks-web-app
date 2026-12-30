@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import TechReportLoadTime from "../components/TechReportLoadTime"
-import VersionStamp from "../components/VersionStamp"
 import { techApi } from "../services/api"
 import "./Leaderboard.css"
 
@@ -89,7 +88,6 @@ export default function BotsReportPage() {
               </table>
             </section>
           ))}
-          <VersionStamp />
         </>
       ) : null}
     </main>

@@ -302,3 +302,50 @@ it("keeps polling after an edit races an older schedule response", async () => {
   await act(() => vi.advanceTimersByTimeAsync(1100))
   expect(screen.getByText("Join Arena")).toBeInTheDocument()
 })
+
+it.each([
+  ["2027-01-06T14:46:35Z", "3 days 09:43:25"],
+  ["2027-01-09T00:30:00Z", "1 day 00:00:00"],
+  ["2027-01-09T00:30:01Z", "23:59:59"],
+  ["2027-01-10T00:29:59.900Z", "00:00:01"],
+  ["2027-01-10T00:30:01Z", "00:00:00"],
+  ["invalid", "--:--:--"],
+])("formats the upcoming Arena countdown at server time %s", async (now, expected) => {
+  current = { ...row, phase: "upcoming", now }
+  page()
+  expect(await screen.findByText(expected)).toBeInTheDocument()
+})
+
+it("counts down to matchmaking close and explains the Arena in plain language", async () => {
+  page()
+  expect(await screen.findByText("00:59:48")).toBeInTheDocument()
+  const rules = screen.getByRole("heading", { name: "Arena rules" }).closest("section")
+  expect(rules.querySelector("ul")).toHaveTextContent(/Join or leave.*at least one game.*final standings/)
+  expect(rules).toHaveTextContent("1 point for a win and ½ point for a draw")
+  expect(rules).toHaveTextContent(/60 seconds.*first move/)
+  expect(rules).toHaveTextContent(/switch colors.*one-minute wait/)
+  expect(rules).not.toHaveTextContent(/gold|silver|bronze|W–D–L|F shows/i)
+})
+
+it("copies only the code on a private Arena page and keeps invitation sharing separate", async () => {
+  current = { ...row, owner: true, private: true, invitation: "secret" }
+  page()
+  const button = await screen.findByRole("button", { name: "Copy tournament code ABCDEF" })
+  fireEvent.click(button.querySelector("code"))
+  expect(await screen.findByRole("status")).toHaveTextContent("Copied")
+  expect(clipboard).toHaveBeenLastCalledWith("ABCDEF")
+  expect(request.mock.calls.every(([, options]) => options.method === "GET")).toBe(true)
+  click("Copy invitation")
+  expect(clipboard).toHaveBeenLastCalledWith(expect.stringContaining("#invite=secret"))
+})
+
+it("leaves the event name as a link and the code as a separate copy button in listings", async () => {
+  render(<MemoryRouter><TournamentSchedule feed={{ data: { events: [row] } }} /></MemoryRouter>)
+  const link = screen.getByRole("link", { name: "Friday night" })
+  const copy = screen.getByRole("button", { name: "Copy tournament code ABCDEF" })
+  expect(link.nextElementSibling).toBe(copy)
+  expect(link).toHaveAttribute("href", "/tournaments/ABCDEF")
+  fireEvent.click(copy.querySelector("svg"))
+  expect(await screen.findByRole("status")).toHaveTextContent("Copied")
+  expect(clipboard).toHaveBeenLastCalledWith("ABCDEF")
+})

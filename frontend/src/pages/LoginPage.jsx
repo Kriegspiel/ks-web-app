@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import AuthLegalNotice from "../components/AuthLegalNotice"
-import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 
 function normalizeDestination(fromState) {
@@ -91,7 +90,6 @@ export default function LoginPage() {
         Need an account? <Link to="/auth/register">Register</Link>
       </p>
       <AuthLegalNotice />
-      <VersionStamp />
     </main>
   )
 }

@@ -9,10 +9,6 @@ vi.mock("../services/api", () => ({
   },
 }))
 
-vi.mock("../components/VersionStamp", () => ({
-  default: () => <div>v. 1.3.10 / v. 1.3.6</div>,
-}))
-
 const { techApi } = await import("../services/api")
 
 function deferredRequest() {
@@ -107,8 +103,10 @@ describe("UsersReportPage", () => {
     const gamesSection = screen.getByRole("heading", { name: "Last 100 games by users" }).closest("section")
     const userRow = within(gamesSection).getByRole("row", { name: /USER01/i })
     const liveRow = within(gamesSection).getByRole("row", { name: /LIVE02/i })
-    expect(within(gamesSection).getByRole("link", { name: "USER01" })).toHaveAttribute("href", "/game/USER01/review")
-    expect(within(gamesSection).getByRole("link", { name: "LIVE02" })).toHaveAttribute("href", "/game/LIVE02/review")
+    expect(within(userRow).getByRole("button", { name: "Copy game code USER01" })).toHaveClass("copy-code")
+    expect(within(userRow).getByRole("link", { name: "Review" })).toHaveAttribute("href", "/game/USER01/review")
+    expect(within(liveRow).getByRole("button", { name: "Copy game code LIVE02" })).toHaveClass("copy-code")
+    expect(within(liveRow).getByRole("link", { name: "Review" })).toHaveAttribute("href", "/game/LIVE02/review")
     expect(within(gamesSection).getByText("CrazyKrieg")).toBeInTheDocument()
     expect(within(userRow).getByRole("link", { name: "fil" })).toHaveAttribute("href", "/user/fil")
     expect(within(userRow).getByRole("link", { name: "llm_gptnano (bot)" })).toHaveAttribute("href", "/user/llm_gptnano")
@@ -147,6 +145,10 @@ describe("UsersReportPage", () => {
       ],
       last_games: [
         {
+          rule_variant: "berkeley",
+          white: { username: "uncoded", role: "user" },
+        },
+        {
           game_id: "gid-only",
           rule_variant: "",
           white: { role: "guest" },
@@ -172,6 +174,9 @@ describe("UsersReportPage", () => {
     expect(screen.getAllByText("0").length).toBeGreaterThan(0)
 
     const gamesSection = screen.getByRole("heading", { name: "Last 100 games by users" }).closest("section")
+    const missing = within(gamesSection).getByRole("row", { name: /uncoded/ })
+    expect(missing.cells[0]).toHaveTextContent("—")
+    expect(within(missing).queryByRole("button")).toBeNull()
     expect(within(gamesSection).getByText("gid-only")).toBeInTheDocument()
     expect(within(gamesSection).queryByRole("link", { name: "gid-only" })).not.toBeInTheDocument()
     expect(within(gamesSection).getByRole("link", { name: "guest_user (guest)" })).toHaveAttribute("href", "/user/guest_user")

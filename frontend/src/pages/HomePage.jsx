@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router"
+import CopyCode from "../components/CopyCode"
 import EloChart from "../components/EloChart"
 import { ELO_TRACKS } from "../components/eloChartConstants"
-import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { getMyActiveGames, getMyArchivedGames, userApi } from "../services/api"
 import { formatUtcDateTime } from "../utils/dateTime"
@@ -248,7 +248,7 @@ export default function HomePage() {
                     return (
                       <li key={`home-${game.game_id ?? game.game_code}`}>
                         <div>
-                          <strong>{game.game_code ?? game.game_id}</strong> · {game.state}
+                          {game.game_code ? <CopyCode code={game.game_code} /> : <strong>{game.game_id}</strong>} · {game.state}
                           {isActive ? <span className="status-pill">Active</span> : null}
                           <div className="lobby-meta">
                             {renderPlayerLink(game.white, "Waiting…")}
@@ -283,7 +283,6 @@ export default function HomePage() {
           </nav>
         </>
       )}
-      <VersionStamp />
     </main>
   )
 }

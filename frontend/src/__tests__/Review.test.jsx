@@ -130,6 +130,7 @@ describe("ReviewPage", () => {
 
     expect(await screen.findByText(/signed in as notifil\./i)).toBeInTheDocument()
     expect(mockApi.getGameReview).toHaveBeenCalledWith("g-620")
+    expect(await screen.findByRole("button", { name: "Copy game code F5455A" })).toHaveClass("copy-code")
   })
 
   it("shows_the_private_tutor_entry_only_when_the_server_grants_capability", async () => {

@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link } from "react-router"
+import CopyCode from "./CopyCode"
 import ChessBoard from "./ChessBoard"
 import { getTutorAttempt } from "../services/api"
 import { attemptOverlays } from "./tutorBoard"
@@ -28,6 +29,7 @@ export function AttemptReference({ gameCode, contextGameCode, attempt, children 
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   const label = gameCode === contextGameCode ? `attempt ${attempt}` : `${gameCode} · attempt ${attempt}`
+  const showCode = gameCode !== contextGameCode && children === label
   function show() {
     const rect = anchor.current.getBoundingClientRect()
     const width = Math.min(320, window.innerWidth - 24)
@@ -36,11 +38,12 @@ export function AttemptReference({ gameCode, contextGameCode, attempt, children 
     if (!request.current) request.current = getTutorAttempt(gameCode, attempt).then(setData).catch(() => setError(true))
   }
   return <>
+    {showCode && <><CopyCode code={gameCode} /> · </>}
     <Link ref={anchor} className="coach-attempt-reference" to={`/game/${gameCode}/review`}
       aria-label={label} aria-describedby={open ? id : undefined}
       onMouseEnter={show} onFocus={show} onMouseLeave={() => setOpen(false)} onBlur={() => setOpen(false)}
       onKeyDown={(event) => { if (event.key === "Escape") setOpen(false) }}>
-      {children}
+      {showCode ? `attempt ${attempt}` : children}
     </Link>
     {open ? createPortal(<div id={id} className="coach-attempt-preview" role="tooltip" style={position}>
       <strong>{label}</strong>

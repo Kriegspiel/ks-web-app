@@ -1,5 +1,4 @@
 import { Link } from "react-router"
-import VersionStamp from "../components/VersionStamp"
 
 const TECH_LINKS = [
   {
@@ -42,7 +41,6 @@ export default function TechIndexPage() {
           </Link>
         ))}
       </section>
-      <VersionStamp />
     </main>
   )
 }

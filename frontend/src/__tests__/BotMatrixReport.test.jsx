@@ -11,10 +11,6 @@ const mockApi = vi.hoisted(() => ({
 
 vi.mock("../services/api", () => mockApi)
 
-vi.mock("../components/VersionStamp", () => ({
-  default: () => <div>v. 1.3.86</div>,
-}))
-
 const PLAYERS = [
   { username: "llm_haiku", name: "LLM Haiku (bot)" },
   { username: "llm_gptnano", name: "LLM GPT-Nano (bot)" },

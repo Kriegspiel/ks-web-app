@@ -37,8 +37,8 @@ describe("GamePage CSS", () => {
     const css = readFileSync(resolve(process.cwd(), "src/pages/GamePage.css"), "utf8")
 
     expect(css).toContain(".game-status-card__copy-row")
-    expect(css).toContain("button.game-status-card__code-button")
-    expect(css).toContain(".game-status-card__code")
-    expect(css).toContain(".game-status-card__copy-status")
+    const shared = readFileSync(resolve(process.cwd(), "src/components/CopyCode.css"), "utf8")
+    expect(shared).toContain("button.copy-code:hover,\nbutton.copy-code:focus-visible")
+    expect(shared).toContain("ui-monospace")
   })
 })
