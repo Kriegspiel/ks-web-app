@@ -416,6 +416,10 @@
   flex: 0 0 auto;
 }
 
+.profile-card > p + .elo-chart__track-toggle {
+  margin-top: 1rem;
+}
+
 .profile-stats-grid {
   display: grid;
   gap: 0.75rem;

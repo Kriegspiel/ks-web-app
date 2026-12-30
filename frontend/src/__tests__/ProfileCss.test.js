@@ -68,17 +68,29 @@ describe("Profile bot metrics CSS", () => {
     expect(blockFor(profileCss, ".profile-tier-card__body {")).not.toContain("pointer-events: none")
   })
 
-  it("keeps Elo controls connected with visible selection and touch targets", () => {
-    const group = blockFor(appCss, ".elo-chart__track-toggle {")
-    expect(group).toMatch(/gap:\s*0;/)
-    expect(group).toContain("flex-wrap: nowrap")
-    expect(group).toContain("max-width: 100%")
-    expect(group).toContain("border: 1px solid var(--border-strong)")
-    expect(blockFor(appCss, ".elo-chart__track-pill {")).toContain("min-height: 44px")
-    expect(blockFor(appCss, ".elo-chart__track-pill + .elo-chart__track-pill {")).toContain("border-left: 1px solid var(--border-strong)")
-    const selected = blockFor(appCss, ".elo-chart__track-pill.is-active {")
+  it("gives both Elo selectors the Lobby and Review button styles", () => {
+    const normal = blockFor(appCss, ".elo-chart__track-pill,")
+    expect(normal).toBe(blockFor(appCss, ".lobby-tabs button,"))
+    expect(normal).toBe(blockFor(appCss, ".review-page__segmented-pill {"))
+    expect(normal).toContain("min-height: 44px")
+    expect(normal).toContain("background: var(--surface)")
+    expect(normal).toContain("color: var(--text)")
+    const selected = blockFor(appCss, '.elo-chart__track-pill[aria-selected="true"]')
+    expect(selected).toBe(blockFor(appCss, '.lobby-tabs [aria-pressed="true"]'))
     expect(selected).toContain("background: var(--accent)")
     expect(selected).toContain("color: var(--on-accent)")
+    expect(selected).toContain("border-color: var(--accent)")
+  })
+
+  it("keeps each Elo selector in one row with equal segments and space below Arena totals", () => {
+    const group = blockFor(appCss, ".elo-chart__track-toggle {")
+    expect(group).toContain("display: grid")
+    expect(group).toContain("grid-auto-flow: column")
+    expect(group).toContain("grid-auto-columns: minmax(0, 1fr)")
+    expect(group).toContain("width: min(100%, 25rem)")
+    expect(group).not.toMatch(/(?:gap|border|padding):/)
+    expect(blockFor(appCss, ".elo-chart__track-pill {")).toContain("padding-inline: 0.125rem")
+    expect(blockFor(profileCss, ".profile-card > p + .elo-chart__track-toggle {")).toContain("margin-top: 1rem")
   })
 
   it("lets color split labels wrap as whole words", () => {

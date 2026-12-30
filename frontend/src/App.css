@@ -249,6 +249,7 @@ button.theme-toggle:active {
   position: relative;
 }
 
+.elo-chart__track-pill,
 .lobby-tabs button,
 .review-page__segmented-pill {
   min-height: 44px;
@@ -258,6 +259,7 @@ button.theme-toggle:active {
   font-weight: 650;
 }
 
+.elo-chart__track-pill[aria-selected="true"],
 .lobby-tabs [aria-pressed="true"],
 .review-page__segmented-pill[aria-selected="true"] {
   background: var(--accent);
@@ -355,17 +357,12 @@ button.theme-toggle:active {
 }
 
 .elo-chart__track-toggle {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 0;
-  max-width: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  width: min(100%, 25rem);
   margin: 0 0 1.15rem;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  background: var(--surface-strong);
-  box-shadow: none;
-  flex-wrap: nowrap;
 }
 
 .elo-chart__mode-toggle {
@@ -373,41 +370,14 @@ button.theme-toggle:active {
 }
 
 .elo-chart__track-pill {
-  flex: 1 1 0;
   min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 0.45rem 0.8rem;
-  border-radius: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-weight: 700;
-  font-size: 0.84rem;
-  box-shadow: none;
-  transform: none;
-}
-
-.elo-chart__track-pill + .elo-chart__track-pill {
-  border-left: 1px solid var(--border-strong);
-}
-
-.elo-chart__track-pill:hover,
-.elo-chart__track-pill:focus-visible {
-  background: var(--accent-soft);
-  color: var(--text);
-  transform: none;
-  box-shadow: none;
+  padding-inline: 0.125rem;
+  font-size: clamp(0.875rem, 4.5cqi, 1rem);
 }
 
 .elo-chart__track-pill:focus-visible {
   position: relative;
   z-index: 1;
-}
-
-.elo-chart__track-pill.is-active {
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 .elo-chart__plot {
