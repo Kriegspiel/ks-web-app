@@ -176,7 +176,7 @@ describe("LobbyPage", () => {
     expect(openListRule).toContain("gap: 0;")
     expect(openRowRule).toContain("padding: 16px 12px;")
     expect(openRowRule).toContain("border-radius: 0;")
-    const openBandExtension = css.match(/\.lobby-card--open-games::before\s*\{([^}]+)\}/)[1]
+    const openBandExtension = css.match(/\.lobby-card--listings::before\s*\{([^}]+)\}/)[1]
     expect(openBandExtension).toContain("bottom: -1rem;")
     expect(openBandExtension).not.toMatch(/(?:margin|padding)(?:-[a-z]+)?:/)
     expect(css).toContain("max-height: calc(var(--lobby-open-game-row-visible-height) * 4);")
@@ -186,8 +186,9 @@ describe("LobbyPage", () => {
     expect(css).toContain(".lobby-open-game__opponent")
     expect(css).toContain(".lobby-open-game__rules")
     expect(css).toContain(".lobby-open-game__color")
-    expect(css).toContain(".lobby-open-game__meta")
-    expect(css).toContain(".lobby-open-game__meta-separator")
+    const controls = css.match(/\.lobby-list__actions > \*\s*\{([^}]+)\}/)[1]
+    expect(controls).toContain("white-space: nowrap;")
+    expect(controls).toContain("flex-shrink: 0;")
     expect(css).toContain("button.lobby-open-game__code-button")
     expect(css).toContain(".lobby-open-game__code")
     expect(css).toContain(".lobby-copy-status")
@@ -312,14 +313,14 @@ describe("LobbyPage", () => {
     })
   })
 
-  it("orders_join_sections_as_create_open_join", async () => {
+  it("groups_both_creation_forms_above_a_shared_listings_band", async () => {
     renderPage()
 
     const headings = await screen.findAllByRole("heading", { level: 2 })
     expect(headings.map((heading) => heading.textContent)).toEqual([
       "Create game",
-      "Open games",
       "Create tournament",
+      "Open games",
       "Live tournaments",
       "Upcoming tournaments",
       "Join by code",
@@ -328,10 +329,15 @@ describe("LobbyPage", () => {
       "Live tournaments",
     ])
     expect(headings.at(-1).closest(".lobby-card--stats")).toBe(headings.at(-2).closest(".lobby-card--stats"))
-    expect(screen.getByRole("region", { name: "Open games" })).toHaveClass("lobby-card--open-games")
+    const open = screen.getByRole("region", { name: "Open games" })
+    const listings = open.closest(".lobby-card--listings")
+    expect(listings).toHaveClass("lobby-columns")
+    expect(listings).toContainElement(headings[3])
+    expect(listings).toContainElement(screen.getByRole("heading", { name: "Upcoming tournaments" }))
+    expect(listings).not.toContainElement(screen.getByRole("region", { name: "Create game" }))
+    expect(listings).not.toContainElement(screen.getByRole("heading", { name: "Create tournament" }))
+    expect(listings).not.toContainElement(screen.getByRole("region", { name: "Join by code" }))
     expect(screen.getByRole("region", { name: "Lobby stats" })).toHaveClass("lobby-card--stats")
-    expect(screen.getByRole("region", { name: "Create game" })).not.toHaveClass("lobby-card--open-games", "lobby-card--stats")
-    expect(screen.getByRole("region", { name: "Join by code" })).not.toHaveClass("lobby-card--open-games", "lobby-card--stats")
   })
 
   it("shows_a_message_when_there_are_no_open_games", async () => {
@@ -390,7 +396,7 @@ describe("LobbyPage", () => {
     expect(within(openGames[1]).getByText("SECOND2")).toBeInTheDocument()
   })
 
-  it("formats_open_game_dates_in_utc", async () => {
+  it("keeps_the_open_game_code_and_join_action_together_without_a_timestamp", async () => {
     mockApi.getOpenGames.mockResolvedValue({
       games: [
         {
@@ -408,7 +414,6 @@ describe("LobbyPage", () => {
     expect(await screen.findByRole("link", { name: "randobotany (bot)" })).toHaveAttribute("href", "/user/randobotany")
     expect(screen.getByText("Rules: Wild 16")).toHaveClass("lobby-open-game__rules")
     expect(screen.getByText("Color: black")).toHaveClass("lobby-open-game__color")
-    expect(await screen.findByText(/2026-04-03 23:59:59 UTC/)).toBeInTheDocument()
 
     const openGame = (await screen.findAllByRole("listitem"))[0]
     expect(within(openGame).getByText("ABCD23")).toHaveClass("lobby-open-game__code")
@@ -417,8 +422,12 @@ describe("LobbyPage", () => {
     const text = openGame.textContent
     expect(text.indexOf("randobotany (bot)")).toBeLessThan(text.indexOf("Rules: Wild 16"))
     expect(text.indexOf("Rules: Wild 16")).toBeLessThan(text.indexOf("Color: black"))
-    expect(text.indexOf("Color: black")).toBeLessThan(text.indexOf("2026-04-03 23:59:59 UTC"))
-    expect(text.indexOf("2026-04-03 23:59:59 UTC")).toBeLessThan(text.indexOf("ABCD23"))
+    expect(text.indexOf("Color: black")).toBeLessThan(text.indexOf("ABCD23"))
+    expect(text).not.toMatch(/2026-04-03|23:59|UTC/)
+    const join = within(openGame).getByRole("button", { name: "Join" })
+    const copy = within(openGame).getByRole("button", { name: "Copy game code ABCD23" })
+    expect(copy.parentElement).toBe(join.parentElement)
+    expect(copy.nextElementSibling).toBe(join)
   })
 
   it("only_makes_open_games_scrollable_from_the_fifth_game", async () => {

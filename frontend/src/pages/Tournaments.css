@@ -4,9 +4,9 @@
   gap: 1rem 2rem;
 }
 .lobby-columns > *, .arena-columns > *, .tournament-form > * { min-width: 0; }
-.lobby-columns .lobby-card--open-games::before { box-shadow: none; inset: 0 -.75rem; }
-.lobby-columns .lobby-card--open-games { margin-bottom: 1rem; }
-.lobby-columns .lobby-card { overflow-wrap: anywhere; }
+.lobby-columns > * { overflow-wrap: anywhere; }
+.tournament-schedule > h2:not(:first-child) { margin-top: 1.5rem; }
+.tournament-schedule > .event-list, .tournament-schedule > p { margin-top: 1rem; }
 .lobby-columns .lobby-opponent-options { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .lobby-tabs { display: none; }
 .tournament-form { gap: .85rem 1rem; }

@@ -17,25 +17,32 @@ export function EventRows({ events }) {
   )}</ul>
 }
 
-export function TournamentLobby({ user, bots, feed }) {
+export function TournamentCreation({ user, bots }) {
+  return (
+    <section className="lobby-card lobby-tournaments" aria-labelledby="create-tournament-heading">
+      <h2 id="create-tournament-heading">Create tournament</h2>
+      {user?.role === "guest" ? <p>A registered account is required to organize or play.</p> : <TournamentForm bots={bots} />}
+    </section>
+  )
+}
+
+export function TournamentSchedule({ feed }) {
   const events = feed.data?.events ?? []
   const ongoing = events.filter(e => e.phase !== "upcoming")
   const upcoming = events.filter(e => e.phase === "upcoming")
-  return <>
-    <section className="lobby-card">
-      <h2>Create tournament</h2>
-      {user?.role === "guest" ? <p>A registered account is required to organize or play.</p> : <TournamentForm bots={bots} />}
-    </section>
-    <section className="lobby-card tournament-schedule">
+  return (
+    <div className="lobby-tournaments tournament-schedule">
       <h2>Live tournaments</h2>
       {feed.failed ? <p>Unable to refresh tournaments.</p> : null}
       {ongoing.length ? <EventRows events={ongoing} /> : <p>No live events.</p>}
       <h2>Upcoming tournaments</h2>
       {upcoming.length ? <EventRows events={upcoming} /> : <p>No upcoming events.</p>}
-      <nav className="tournament-links"><Link to="/tournaments/mine">My tournaments</Link>
-        <Link to="/tournaments/history">Tournament history</Link></nav>
-    </section>
-  </>
+      <nav className="tournament-links">
+        <Link to="/tournaments/mine">My tournaments</Link>
+        <Link to="/tournaments/history">Tournament history</Link>
+      </nav>
+    </div>
+  )
 }
 
 export function TournamentIndex({ scope }) {

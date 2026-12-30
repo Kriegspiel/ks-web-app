@@ -1,4 +1,4 @@
-import { TournamentLobby, EventRows } from "./TournamentLists"
+import { TournamentCreation, TournamentSchedule, EventRows } from "./TournamentLists"
 import { tournamentRequest, useTournamentFeed } from "../services/tournaments"
 import { PublicGames } from "../components/Spectators"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
@@ -21,7 +21,6 @@ import TierBadge from "../components/TierBadge"
 import VersionStamp from "../components/VersionStamp"
 import { useAuth } from "../hooks/useAuth"
 import { createGame, deleteWaitingGame, getBots, getGame, getLobbyStats, getMyActiveGames, getOpenGames, joinGame } from "../services/api"
-import { formatUtcDateTime } from "../utils/dateTime"
 import { DEFAULT_BOT_RULE_VARIANTS, RULESET_OPTIONS, formatRuleVariant } from "../utils/rules"
 import "./Lobby.css"
 
@@ -827,7 +826,7 @@ export default function LobbyPage() {
   }
 
   return (
-    <main className="page-shell lobby-page">
+    <main className="page-shell lobby-page" data-tab={tab}>
       {lobbyToast ? (
         <div className="lobby-toast-region" aria-live={lobbyToast.kind === "danger" ? "assertive" : "polite"}>
           <div
@@ -864,134 +863,135 @@ export default function LobbyPage() {
         <button aria-pressed={tab === "games"} onClick={() => setTab("games")}>Games</button>
         <button aria-pressed={tab === "tournaments"} onClick={() => setTab("tournaments")}>Tournaments</button>
       </nav>
-      <div className="lobby-columns" data-tab={tab}>
-      <div className="lobby-games">
-      <section className="lobby-card" aria-labelledby="create-game-heading">
-        <h2 id="create-game-heading">Create game</h2>
-        <form onSubmit={handleCreateGame} className="lobby-create-form">
-          <div className="lobby-create-grid">
+      <div className="lobby-columns">
+        <section className="lobby-card lobby-games" aria-labelledby="create-game-heading">
+          <h2 id="create-game-heading">Create game</h2>
+          <form onSubmit={handleCreateGame} className="lobby-create-form">
+            <div className="lobby-create-grid">
+              <div className="lobby-create-field">
+                <label htmlFor="ruleset-picker">Ruleset</label>
+                <select id="ruleset-picker" value={ruleVariant} onChange={handleRuleVariantChange}>
+                  {RULESET_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div className="lobby-create-field">
-              <label htmlFor="ruleset-picker">Ruleset</label>
-              <select id="ruleset-picker" value={ruleVariant} onChange={handleRuleVariantChange}>
-                {RULESET_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+              <span className="lobby-create-field__label">Who is this game against?</span>
+              <div className="lobby-opponent-options">
+                <div className={`lobby-opponent-option${opponentType === "human" ? " is-selected" : ""}`}>
+                  <label className="lobby-opponent-option__radio">
+                    <input type="radio" aria-label="Human" name="opponent-type" checked={opponentType === "human"} onChange={() => setOpponentType("human")} />
+                    <span className="lobby-opponent-copy">
+                      <span className="lobby-opponent-title">Human</span>
+                      <span className="lobby-opponent-description">Play another human.</span>
+                    </span>
+                  </label>
+                </div>
 
-          <div className="lobby-create-field">
-            <span className="lobby-create-field__label">Who is this game against?</span>
-            <div className="lobby-opponent-options">
-              <div className={`lobby-opponent-option${opponentType === "human" ? " is-selected" : ""}`}>
-                <label className="lobby-opponent-option__radio">
-                  <input type="radio" aria-label="Human" name="opponent-type" checked={opponentType === "human"} onChange={() => setOpponentType("human")} />
-                  <span className="lobby-opponent-copy">
-                    <span className="lobby-opponent-title">Human</span>
-                    <span className="lobby-opponent-description">Play another human.</span>
-                  </span>
-                </label>
-              </div>
+                <div className={`lobby-opponent-option${opponentType === "bot" ? " is-selected" : ""}`}>
+                  <label className="lobby-opponent-option__radio">
+                    <input type="radio" aria-label="Bot" name="opponent-type" checked={opponentType === "bot"} onChange={() => setOpponentType("bot")} />
+                    <span className="lobby-opponent-copy">
+                      <span className="lobby-opponent-title">Bot</span>
+                      <span className="lobby-opponent-description">Start immediately against an available bot.</span>
+                    </span>
+                  </label>
 
-              <div className={`lobby-opponent-option${opponentType === "bot" ? " is-selected" : ""}`}>
-                <label className="lobby-opponent-option__radio">
-                  <input type="radio" aria-label="Bot" name="opponent-type" checked={opponentType === "bot"} onChange={() => setOpponentType("bot")} />
-                  <span className="lobby-opponent-copy">
-                    <span className="lobby-opponent-title">Bot</span>
-                    <span className="lobby-opponent-description">Start immediately against an available bot.</span>
-                  </span>
-                </label>
-
-                {opponentType === "bot" ? (
-                  <div className="lobby-bot-picker">
-                    <BotTierPicker
-                      bots={supportedBots}
-                      selectedBotId={selectedBotId}
-                      isBotAvailable={(bot) => botAvailableForViewer(bot, viewerBotTier)}
-                      onChange={setSelectedBotId}
-                      onUnavailable={(bot) => navigate(subscriptionPathForBot(bot))}
-                    />
-                    {!supportedBots.length ? <p className="lobby-meta">No bots support this ruleset.</p> : null}
-                    {supportedBots.length > 0 && !availableSupportedBots.length ? (
-                      <p className="lobby-meta">Upgrade your tier to play bots for this ruleset.</p>
-                    ) : null}
-                    {selectedBot ? <p className="lobby-meta">{normalizeBotDescription(selectedBot)}</p> : null}
-                    {botsError ? <p className="auth-error" role="alert">{botsError}</p> : null}
-                  </div>
-                ) : null}
+                  {opponentType === "bot" ? (
+                    <div className="lobby-bot-picker">
+                      <BotTierPicker
+                        bots={supportedBots}
+                        selectedBotId={selectedBotId}
+                        isBotAvailable={(bot) => botAvailableForViewer(bot, viewerBotTier)}
+                        onChange={setSelectedBotId}
+                        onUnavailable={(bot) => navigate(subscriptionPathForBot(bot))}
+                      />
+                      {!supportedBots.length ? <p className="lobby-meta">No bots support this ruleset.</p> : null}
+                      {supportedBots.length > 0 && !availableSupportedBots.length ? (
+                        <p className="lobby-meta">Upgrade your tier to play bots for this ruleset.</p>
+                      ) : null}
+                      {selectedBot ? <p className="lobby-meta">{normalizeBotDescription(selectedBot)}</p> : null}
+                      {botsError ? <p className="auth-error" role="alert">{botsError}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
 
-          <button type="submit" disabled={creatingGame}>
-            {creatingGame ? "Creating…" : opponentType === "bot" ? "Create bot game" : "Create waiting game"}
-          </button>
-        </form>
+            <button type="submit" disabled={creatingGame}>
+              {creatingGame ? "Creating…" : opponentType === "bot" ? "Create bot game" : "Create waiting game"}
+            </button>
+          </form>
 
-        {createError ? <p className="auth-error" role="alert">{createError}</p> : null}
+          {createError ? <p className="auth-error" role="alert">{createError}</p> : null}
 
-        {createResult && createResult.state === "waiting" ? (
-          <div className="lobby-created-game" role="status" aria-live="polite">
-            <p className="lobby-created-game__line">
-              <strong>Join code:</strong>
+          {createResult && createResult.state === "waiting" ? (
+            <div className="lobby-created-game" role="status" aria-live="polite">
+              <p className="lobby-created-game__line">
+                <strong>Join code:</strong>
+                <button
+                  type="button"
+                  className="lobby-created-game__code-button"
+                  onClick={() => handleCopyCreatedGameCode(createResult.game_code)}
+                  aria-label={`Copy game code ${createResult.game_code}`}
+                >
+                  <code className="lobby-created-game__code">{createResult.game_code}</code>
+                </button>
+              </p>
+              <p className="lobby-created-game__line lobby-created-game__share-line">
+                <strong>Share link:</strong>
+                <a href={shareJoinUrl}>{shareJoinUrl}</a>
+                <button type="button" className="lobby-created-game__copy-link-button" onClick={handleCopyCreatedGameLink}>
+                  Copy link
+                </button>
+              </p>
+              <p><strong>State:</strong> {waitingGameId ? "Waiting for opponent…" : createResult.state}</p>
               <button
                 type="button"
-                className="lobby-created-game__code-button"
-                onClick={() => handleCopyCreatedGameCode(createResult.game_code)}
-                aria-label={`Copy game code ${createResult.game_code}`}
+                className="game-danger-button"
+                onClick={() => handleCloseWaitingGame({ game_id: createResult.game_id, game_code: createResult.game_code })}
+                disabled={closingWaitingGame}
               >
-                <code className="lobby-created-game__code">{createResult.game_code}</code>
+                {closingWaitingGame ? "Closing…" : "Close"}
               </button>
-            </p>
-            <p className="lobby-created-game__line lobby-created-game__share-line">
-              <strong>Share link:</strong>
-              <a href={shareJoinUrl}>{shareJoinUrl}</a>
-              <button type="button" className="lobby-created-game__copy-link-button" onClick={handleCopyCreatedGameLink}>
-                Copy link
-              </button>
-            </p>
-            <p><strong>State:</strong> {waitingGameId ? "Waiting for opponent…" : createResult.state}</p>
-            <button
-              type="button"
-              className="game-danger-button"
-              onClick={() => handleCloseWaitingGame({ game_id: createResult.game_id, game_code: createResult.game_code })}
-              disabled={closingWaitingGame}
-            >
-              {closingWaitingGame ? "Closing…" : "Close"}
-            </button>
-          </div>
-        ) : null}
-      </section>
+            </div>
+          ) : null}
+        </section>
+        <TournamentCreation user={user} bots={bots} />
+      </div>
 
-      <section className="lobby-card lobby-card--open-games" aria-labelledby="open-games-heading">
-        <h2 id="open-games-heading">Open games</h2>
-        {openGamesError ? <p role="alert">{openGamesError}</p> : null}
-        {openGamesLoading ? <p>Loading…</p> : null}
-        {!openGamesLoading && !openGamesError && sortedOpenGames.length === 0 ? (
-          <p className="lobby-meta">No open games yet. Create a waiting game and it will appear here.</p>
-        ) : null}
-        {sortedOpenGames.length > 0 ? (
-          <ul className={`lobby-list lobby-open-games-list${sortedOpenGames.length >= 5 ? " lobby-open-games-list--scrollable" : ""}`}>
-            {sortedOpenGames.map((game, index) => {
-              const ownOpenGame = isOwnOpenGame(game, user?.username)
-              const gameCode = game.game_code ?? game.game_id ?? "Unknown code"
-              return (
-                <li
-                  key={game.game_code ?? game.game_id ?? `open-game-${index}`}
-                  className={ownOpenGame ? undefined : "is-joinable"}
-                  onClick={ownOpenGame ? undefined : (event) => handleOpenGameRowClick(event, game)}
-                >
-                  <div className="lobby-open-game">
-                    <div className="lobby-open-game__opponent">
-                      {renderCreatorLink(game, botUsernames)}
+      <div className="lobby-columns lobby-card lobby-card--listings">
+        <section className="lobby-games" aria-labelledby="open-games-heading">
+          <h2 id="open-games-heading">Open games</h2>
+          {openGamesError ? <p role="alert">{openGamesError}</p> : null}
+          {openGamesLoading ? <p>Loading…</p> : null}
+          {!openGamesLoading && !openGamesError && sortedOpenGames.length === 0 ? (
+            <p className="lobby-meta">No open games yet. Create a waiting game and it will appear here.</p>
+          ) : null}
+          {sortedOpenGames.length > 0 ? (
+            <ul className={`lobby-list lobby-open-games-list${sortedOpenGames.length >= 5 ? " lobby-open-games-list--scrollable" : ""}`}>
+              {sortedOpenGames.map((game, index) => {
+                const ownOpenGame = isOwnOpenGame(game, user?.username)
+                const gameCode = game.game_code ?? game.game_id ?? "Unknown code"
+                return (
+                  <li
+                    key={game.game_code ?? game.game_id ?? `open-game-${index}`}
+                    className={ownOpenGame ? undefined : "is-joinable"}
+                    onClick={ownOpenGame ? undefined : (event) => handleOpenGameRowClick(event, game)}
+                  >
+                    <div className="lobby-open-game">
+                      <div className="lobby-open-game__opponent">
+                        {renderCreatorLink(game, botUsernames)}
+                      </div>
+                      <div className="lobby-open-game__rules">
+                        Rules: {formatRuleVariant(game.rule_variant)}
+                      </div>
+                      {game.available_color ? <div className="lobby-open-game__color">Color: {game.available_color}</div> : null}
                     </div>
-                    <div className="lobby-open-game__rules">
-                      Rules: {formatRuleVariant(game.rule_variant)}
-                    </div>
-                    {game.available_color ? <div className="lobby-open-game__color">Color: {game.available_color}</div> : null}
-                    <div className="lobby-open-game__meta">
-                      <span className="lobby-open-game__time">{formatUtcDateTime(game.created_at)}</span>
-                      <span className="lobby-open-game__meta-separator" aria-hidden="true" />
+                    <div className="lobby-list__actions">
                       <button
                         type="button"
                         className="lobby-open-game__code-button"
@@ -999,35 +999,34 @@ export default function LobbyPage() {
                         aria-label={`Copy game code ${gameCode}`}
                       >
                         <code className="lobby-open-game__code">{gameCode}</code>
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+                          <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
+                          <path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" />
+                        </svg>
                       </button>
+                      {ownOpenGame ? (
+                        <>
+                          <Link className="button-link" to={gamePagePath(game)}>Open</Link>
+                          <button
+                            type="button"
+                            className="game-danger-button"
+                            onClick={() => handleCloseWaitingGame({ game_id: game.game_id, game_code: game.game_code })}
+                            disabled={closingWaitingGame}
+                          >
+                            {closingWaitingGame ? "Closing…" : "Close"}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="lobby-open-game__join" onClick={() => handleJoinOpenGame(game.game_code)}>Join</button>
+                      )}
                     </div>
-                  </div>
-                  <div className="lobby-list__actions">
-                    {ownOpenGame ? (
-                      <>
-                        <Link className="button-link" to={gamePagePath(game)}>Open</Link>
-                        <button
-                          type="button"
-                          className="game-danger-button"
-                          onClick={() => handleCloseWaitingGame({ game_id: game.game_id, game_code: game.game_code })}
-                          disabled={closingWaitingGame}
-                        >
-                          {closingWaitingGame ? "Closing…" : "Close"}
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" onClick={() => handleJoinOpenGame(game.game_code)}>Join</button>
-                    )}
-                  </div>
                   </li>
                 )
               })}
-          </ul>
-        ) : null}
-      </section>
-
-      </div>
-      <div className="lobby-tournaments"><TournamentLobby user={user} bots={bots} feed={feed} /></div>
+            </ul>
+          ) : null}
+        </section>
+        <TournamentSchedule feed={feed} />
       </div>
       <section className="lobby-card" aria-labelledby="join-game-heading">
         <h2 id="join-game-heading">Join by code</h2>

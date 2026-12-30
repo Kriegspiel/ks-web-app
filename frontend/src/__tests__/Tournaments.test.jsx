@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router"
 import TournamentPage from "../pages/TournamentPage"
-import { ShortCode, TournamentIndex, TournamentLobby, TournamentStats } from "../pages/TournamentLists"
+import { ShortCode, TournamentIndex, TournamentCreation, TournamentSchedule, TournamentStats } from "../pages/TournamentLists"
 import TournamentForm from "../pages/TournamentForm"
 import { tournamentRequest } from "../services/tournaments"
 import * as times from "../utils/dateTime"
@@ -237,11 +237,12 @@ it("cancels callbacks after leaving and ignores old polls after an action", asyn
 
 it("lists live, upcoming and personal events and shows profile totals",async () => {
   const events = [row, { ...row, id:"event2", phase:"upcoming", name:"Second" }]
-  render(<MemoryRouter><TournamentLobby user={auth.user} bots={[]} feed={{ data:{ events }, failed:true }} /></MemoryRouter>)
+  render(<MemoryRouter><TournamentSchedule feed={{ data:{ events }, failed:true }} /></MemoryRouter>)
   expect(screen.getByText("Second")).toBeInTheDocument()
+  expect(screen.getByText(/Ends 2027-01-10 01:30:00 UTC/)).toBeInTheDocument()
   expect(screen.getByText(/Unable to refresh/)).toBeInTheDocument()
   cleanup()
-  render(<MemoryRouter><TournamentLobby user={{role:"guest"}} bots={[]} feed={{}} /></MemoryRouter>)
+  render(<MemoryRouter><TournamentCreation user={{role:"guest"}} bots={[]} /><TournamentSchedule feed={{}} /></MemoryRouter>)
   expect(screen.getByText(/registered account/)).toBeInTheDocument()
   cleanup()
   request.mockImplementationOnce(() => ok({events,more:true})).mockImplementationOnce(() => ok({events:[],more:false}))
