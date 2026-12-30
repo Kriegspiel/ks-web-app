@@ -1,18 +1,20 @@
 import { GameAwards } from "../components/Achievements"
-import { formatDuration, formatResultReason, normalizeRatings, ratingValue } from "../utils/gameSummary"
+import {
+  formatCompletedResult as formatResult, formatDuration, formatResultReason,
+  normalizeRatings, playerLabel, ratingValue, snapshotRatingsForColor,
+} from "../utils/gameSummary"
 import Timestamp from "../components/Timestamp"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router"
-import CopyCode from "../components/CopyCode"
+import GameStats, { PlayerStats } from "../components/GameStats"
 import ChessBoard from "../components/ChessBoard.jsx"
 import { PIECE_ASSETS } from "../components/chessboard"
 import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, overlaysForPlyGroup, pieceAtFenSquare } from "../utils/replayOverlays"
 import { useAuth } from "../hooks/useAuth"
 import { getGameReview } from "../services/api"
-import { formatRuleVariant } from "../utils/rules"
 import { formatClock } from "./gameClock"
 import "./Review.css"
 
@@ -30,18 +32,6 @@ const DROP_PIECE_LABELS = {
 const DEFAULT_CLOCK_BASE_SECONDS = 25 * 60
 const DEFAULT_CLOCK_INCREMENT_SECONDS = 10
 
-function formatResult(result) {
-  if (!result || typeof result !== "object") {
-    return "Result unavailable"
-  }
-
-  const winner = result.winner
-    ? `${String(result.winner).charAt(0).toUpperCase()}${String(result.winner).slice(1)} wins`
-    : "Draw"
-  const reason = formatResultReason(result.reason)
-  return reason ? `${winner} by ${reason}` : winner
-}
-
 function secondsBetween(startValue, endValue) {
   const start = new Date(startValue ?? "")
   const end = new Date(endValue ?? "")
@@ -49,28 +39,6 @@ function secondsBetween(startValue, endValue) {
     return 0
   }
   return Math.floor((end.getTime() - start.getTime()) / 1000)
-}
-
-function historicalRatingsForColor(game, color) {
-  const player = color === "black" ? game?.black : game?.white
-  const current = normalizeRatings(player)
-  const snapshot = game?.rating_snapshot
-  if (!snapshot || typeof snapshot !== "object") {
-    return {
-      overall: null,
-      vsHumans: null,
-      vsBots: null,
-    }
-  }
-
-  const overall = snapshot?.overall?.[`${color}_before`]
-  const specific = snapshot?.specific?.[`${color}_before`]
-  const track = snapshot?.[`${color}_track`]
-  return {
-    overall: overall == null ? null : Number(overall),
-    vsHumans: track === "vs_humans" ? Number(specific) : current.vsHumans,
-    vsBots: track === "vs_bots" ? Number(specific) : current.vsBots,
-  }
 }
 
 function movesUpToPly(moves, group) {
@@ -294,13 +262,6 @@ function replayClockRemaining({ moves, selectedPlyGroup, gameCreatedAt, timeCont
   return remaining
 }
 
-function playerLabel(player) {
-  if (!player?.username) {
-    return "—"
-  }
-  return player.role === "bot" ? `${player.username} (bot)` : player.username
-}
-
 function cssPixelValue(styles, cssName, jsName) {
   /* v8 ignore next -- @preserve jsdom and browsers provide getPropertyValue for measured styles; fallback protects hand-rolled style objects. */
   const raw = styles?.getPropertyValue?.(cssName) || styles?.[jsName] || "0"
@@ -371,7 +332,7 @@ export const __reviewPageInternals = Object.freeze({
   formatResult,
   formatResultReason,
   formatReviewLogSummary,
-  historicalRatingsForColor,
+  historicalRatingsForColor: snapshotRatingsForColor,
   isCastlingMove,
   isCastlingUci,
   isMobileReviewViewport,
@@ -735,10 +696,6 @@ export default function ReviewPage() {
   const startedAt = <Timestamp value={game?.created_at} />
   const endedAt = <Timestamp value={game?.updated_at} />
   const duration = formatDuration(game?.created_at, game?.updated_at)
-  const whiteCurrentRatings = normalizeRatings(game?.white)
-  const blackCurrentRatings = normalizeRatings(game?.black)
-  const whiteHistoricalRatings = historicalRatingsForColor(game, "white")
-  const blackHistoricalRatings = historicalRatingsForColor(game, "black")
   const signedInAs = user?.username ?? user?.email ?? "player"
   const isCrazyKrieg = game?.rule_variant === "crazykrieg"
 
@@ -975,55 +932,17 @@ export default function ReviewPage() {
         </>
       ) : null}
       {!loading && !error && game ? (
-        <section className="review-page__stats" aria-labelledby="review-stats-heading">
-          <h2 id="review-stats-heading">Game stats</h2>
-          <div className="review-page__stats-grid">
-            {[
-              ["white", game.white, whiteHistoricalRatings, whiteCurrentRatings],
-              ["black", game.black, blackHistoricalRatings, blackCurrentRatings],
-            ].map(([color, player, thenRatings, nowRatings]) => (
-              <article key={color} className="review-page__stats-card">
-                <h3>
-                  {color === "white" ? "White" : "Black"}:{" "}
-                  {player?.username ? (
-                    <Link className="review-page__player-link" to={`/user/${player.username}`}>
-                      {playerLabel(player)}
-                    </Link>
-                  ) : "—"}
-                </h3>
-                <div className="review-page__rating-columns">
-                  <div>
-                    <h4>At game</h4>
-                    <ul className="review-page__rating-list">
-                      <li><span>Overall</span><strong>{ratingValue(thenRatings?.overall)}</strong></li>
-                      <li><span>vs Humans</span><strong>{ratingValue(thenRatings?.vsHumans)}</strong></li>
-                      <li><span>vs Bots</span><strong>{ratingValue(thenRatings?.vsBots)}</strong></li>
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>Now</h4>
-                    <ul className="review-page__rating-list">
-                      <li><span>Overall</span><strong>{ratingValue(nowRatings?.overall)}</strong></li>
-                      <li><span>vs Humans</span><strong>{ratingValue(nowRatings?.vsHumans)}</strong></li>
-                      <li><span>vs Bots</span><strong>{ratingValue(nowRatings?.vsBots)}</strong></li>
-                    </ul>
-                  </div>
-                </div>
-              </article>
-            ))}
-            <article className="review-page__stats-card review-page__stats-card--meta">
-              <h3>Game details</h3>
-              <ul className="review-page__rating-list">
-                <li><span>Game code</span><CopyCode code={game?.game_code ?? gameRef} /></li>
-                <li><span>Rules</span><strong>{formatRuleVariant(game?.rule_variant)}</strong></li>
-                <li><span>Result</span><strong>{formatResult(result)}</strong></li>
-                <li><span>Started</span><strong>{startedAt}</strong></li>
-                <li><span>Finished</span><strong>{endedAt}</strong></li>
-                <li><span>Duration</span><strong>{duration}</strong></li>
-              </ul>
-            </article>
-          </div>
-        </section>
+        <GameStats code={game.game_code ?? gameRef} ruleVariant={game.rule_variant} details={[
+          ["Result", formatResult(result)],
+          ["Started", startedAt],
+          ["Finished", endedAt],
+          ["Duration", duration],
+        ]}>
+          {["white", "black"].map(color => (
+            <PlayerStats key={color} color={color} player={game[color]}
+              ratings={normalizeRatings(game[color])} atGame={snapshotRatingsForColor(game, color)} />
+          ))}
+        </GameStats>
       ) : null}
       {!loading && !error && game ? <GameAwards game={gameRef} review participant={[game.white, game.black].some(seat => seat?.username === user?.username)} /> : null}
     </main>

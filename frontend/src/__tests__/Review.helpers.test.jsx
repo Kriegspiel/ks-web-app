@@ -87,7 +87,7 @@ describe("ReviewPage helper functions", () => {
     expect(h.normalizeRatings(null)).toEqual({ overall: null, vsHumans: null, vsBots: null })
     expect(h.normalizeRatings({ ratings: { overall: { elo: 1400 }, vs_humans: { elo: 1300 }, vs_bots: { elo: 1500 } } })).toEqual({ overall: 1400, vsHumans: 1300, vsBots: 1500 })
     expect(h.historicalRatingsForColor({ white: { elo: 1200 } }, "white")).toEqual({ overall: null, vsHumans: null, vsBots: null })
-    expect(h.historicalRatingsForColor({ rating_snapshot: { overall: {}, specific: {} } }, "white")).toEqual({ overall: null, vsHumans: null, vsBots: null })
+    expect(h.historicalRatingsForColor({ white: { elo: 1200 }, rating_snapshot: { overall: {}, specific: {} } }, "white")).toEqual({ overall: null, vsHumans: null, vsBots: null })
     expect(h.historicalRatingsForColor({
       white: { ratings: { vs_humans: { elo: 1210 }, vs_bots: { elo: 1220 } } },
       rating_snapshot: { overall: { white_before: "1300" }, specific: { white_before: "1310" }, white_track: "vs_humans" },
