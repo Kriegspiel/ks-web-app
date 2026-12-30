@@ -1,3 +1,7 @@
+import {
+  DROP_PIECES, DROP_PIECE_LABELS, emptyReserveSummary, normalizeDropMove, reserveCountForPiece,
+} from "../utils/reserves"
+import MaterialBoxes, { ReservePieces } from "../components/MaterialBoxes"
 import { GameAwards } from "../components/Achievements"
 import { useObservedGame } from "../hooks/useAchievements"
 import { arenaEntry } from "../services/tournaments"
@@ -27,14 +31,6 @@ const FINAL_STATE_RETRY_INTERVAL_MS = 500
 const FINAL_STATE_RETRY_LIMIT = 20
 const DOUBLE_TAP_WINDOW_MS = 320
 const PHANTOM_PIECES = ["q", "r", "b", "n", "p", "k"]
-const DROP_PIECES = ["P", "N", "B", "R", "Q"]
-const DROP_PIECE_LABELS = {
-  P: "Pawn",
-  N: "Knight",
-  B: "Bishop",
-  R: "Rook",
-  Q: "Queen",
-}
 const PHANTOM_LABELS = {
   q: "Queen",
   r: "Rook",
@@ -1430,23 +1426,6 @@ function getAllowedMoveSources(allowedMoves) {
   return [...new Set(sources)]
 }
 
-function normalizeDropMove(uci) {
-  if (typeof uci !== "string") {
-    return null
-  }
-
-  const normalized = uci.trim()
-  const match = normalized.match(/^([pnbrq])@([a-h][1-8])$/i)
-  if (!match) {
-    return null
-  }
-
-  return {
-    piece: match[1].toUpperCase(),
-    square: match[2].toLowerCase(),
-  }
-}
-
 function getMoveHighlightSquares(uci) {
   const dropMove = normalizeDropMove(uci)
   if (dropMove) {
@@ -1481,7 +1460,7 @@ function getDropTargetsByPiece(allowedMoves) {
 }
 
 function normalizeReserveSideSummary(side) {
-  const out = { pawns: 0, knights: 0, bishops: 0, rooks: 0, queens: 0 }
+  const out = emptyReserveSummary()
   if (!side || typeof side !== "object") {
     return out
   }
@@ -1498,21 +1477,6 @@ function getReserveStatus(gameState) {
     white: normalizeReserveSideSummary(gameState?.reserve_summary?.white),
     black: normalizeReserveSideSummary(gameState?.reserve_summary?.black),
   }
-}
-
-function reserveCountForPiece(reserve, piece) {
-  const keyByPiece = {
-    P: "pawns",
-    N: "knights",
-    B: "bishops",
-    R: "rooks",
-    Q: "queens",
-  }
-  return reserve?.[keyByPiece[piece]] ?? 0
-}
-
-function reserveAssetKey(piece, color) {
-  return color === "black" ? piece.toLowerCase() : piece
 }
 
 function normalizeAllowedMoves(allowedMoves) {
@@ -1772,42 +1736,6 @@ function hasPlayerTakenFirstTurn(turns, playerColor) {
   const sideKey = normalizedColor === "black" ? "black" : "white"
   return turns.some((turnEntry) =>
     (Array.isArray(turnEntry?.[sideKey]) ? turnEntry[sideKey] : []).some(isPlayerMoveAttemptEntry),
-  )
-}
-
-function ReservePieces({ color, reserve, canDrop, dropTargetsByPiece, selectedDropPiece, onSelectDropPiece }) {
-  const hasReserve = DROP_PIECES.some((piece) => reserveCountForPiece(reserve, piece) > 0)
-
-  return (
-    <div className="game-piece-status__reserve">
-      <span className="game-piece-status__label">{color === "black" ? "Black" : "White"} reserve:</span>
-      <div className="game-reserve-pieces" aria-label={`${color === "black" ? "Black" : "White"} reserve`}>
-        {DROP_PIECES.map((piece) => {
-          const count = reserveCountForPiece(reserve, piece)
-          const targets = Array.isArray(dropTargetsByPiece?.[piece]) ? dropTargetsByPiece[piece] : []
-          const disabled = !canDrop || count <= 0 || !targets.length
-          const selected = canDrop && selectedDropPiece === piece
-          const label = `${DROP_PIECE_LABELS[piece]} reserve piece (${count})`
-
-          return (
-            <button
-              type="button"
-              key={piece}
-              className={`game-reserve-piece ${selected ? "game-reserve-piece--selected" : ""}`.trim()}
-              disabled={disabled}
-              onClick={() => onSelectDropPiece(piece)}
-              aria-pressed={selected}
-              aria-label={targets.length ? `${label}. ${targets.length} legal drop ${targets.length === 1 ? "square" : "squares"}.` : label}
-              title={targets.length ? `${DROP_PIECE_LABELS[piece]} · ${count} · ${targets.length} drops` : `${DROP_PIECE_LABELS[piece]} · ${count}`}
-            >
-              <img src={PIECE_ASSETS[reserveAssetKey(piece, color)]} alt="" draggable="false" />
-              <span>{count}</span>
-            </button>
-          )
-        })}
-      </div>
-      {!hasReserve ? <span className="game-piece-status__empty">empty</span> : null}
-    </div>
   )
 }
 
@@ -3818,52 +3746,16 @@ export default function GamePage() {
               ) : null}
 
               <div className="game-board-meta">
-                <section className={`game-piece-status${isCrazyKrieg ? " game-piece-status--crazykrieg" : ""}`} aria-label="Remaining piece status">
-                  <div className="game-piece-status__side" aria-label="White material view">
-                    <p className="game-piece-status__line">
-                      <span className="game-piece-status__label">Black pieces remain:</span>{" "}
-                      <span className="game-piece-status__value">{remainingPieceStatus.black.piecesRemaining}</span>
-                    </p>
-                    {remainingPieceStatus.black.pawnsCaptured !== null ? (
-                      <p className="game-piece-status__line">
-                        <span className="game-piece-status__label">Black pawns captured:</span>{" "}
-                        <span className="game-piece-status__value">{remainingPieceStatus.black.pawnsCaptured}</span>
-                      </p>
-                    ) : null}
-                    {isCrazyKrieg ? (
-                      <ReservePieces
-                        color="white"
-                        reserve={reserveStatus.white}
-                        canDrop={canMove && gameState?.your_color === "white"}
-                        dropTargetsByPiece={dropTargetsByPiece}
-                        selectedDropPiece={selectedDropPiece}
-                        onSelectDropPiece={handleSelectDropPiece}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="game-piece-status__side" aria-label="Black material view">
-                    <p className="game-piece-status__line">
-                      <span className="game-piece-status__label">White pieces remain:</span>{" "}
-                      <span className="game-piece-status__value">{remainingPieceStatus.white.piecesRemaining}</span>
-                    </p>
-                    {remainingPieceStatus.white.pawnsCaptured !== null ? (
-                      <p className="game-piece-status__line">
-                        <span className="game-piece-status__label">White pawns captured:</span>{" "}
-                        <span className="game-piece-status__value">{remainingPieceStatus.white.pawnsCaptured}</span>
-                      </p>
-                    ) : null}
-                    {isCrazyKrieg ? (
-                      <ReservePieces
-                        color="black"
-                        reserve={reserveStatus.black}
-                        canDrop={canMove && gameState?.your_color === "black"}
-                        dropTargetsByPiece={dropTargetsByPiece}
-                        selectedDropPiece={selectedDropPiece}
-                        onSelectDropPiece={handleSelectDropPiece}
-                      />
-                    ) : null}
-                  </div>
-                </section>
+                <MaterialBoxes material={remainingPieceStatus} renderReserve={isCrazyKrieg ? color => (
+                  <ReservePieces
+                    color={color}
+                    reserve={reserveStatus[color]}
+                    canDrop={canMove && gameState?.your_color === color}
+                    dropTargetsByPiece={dropTargetsByPiece}
+                    selectedDropPiece={selectedDropPiece}
+                    onSelectDropPiece={handleSelectDropPiece}
+                  />
+                ) : null} />
                 {phantomsEnabled ? (
                   <p className="game-page__meta">Phantoms: left-drag to move, right-click to remove, double-click or right-click empty squares to add.</p>
                 ) : null}

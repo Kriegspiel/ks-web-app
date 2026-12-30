@@ -3,9 +3,10 @@ import { getGamePublicStatus, getGameReview } from "../services/api"
 
 // The watch service also says "ended" for an unknown code. Only the archive
 // can confirm completion. Signed-out viewers may check just the public state.
-export function useGameReview(code, anonymous = false) {
+export function useGameReview(code, anonymous = false, prepared) {
   const [response, setResponse] = useState({})
   useEffect(() => {
+    if (prepared) return
     let active = true
     async function load() {
       try {
@@ -20,6 +21,6 @@ export function useGameReview(code, anonymous = false) {
     }
     load()
     return () => { active = false }
-  }, [code, anonymous])
-  return response
+  }, [code, anonymous, prepared])
+  return prepared ?? response
 }

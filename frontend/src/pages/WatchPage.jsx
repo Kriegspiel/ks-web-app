@@ -11,6 +11,7 @@ import {
   previousFullFenForPlyGroup, reviewOverlays,
 } from "../utils/reviewLog"
 import ChessBoard from "../components/ChessBoard"
+import { ReplayMaterial } from "./Review"
 import FinishedWatch from "./FinishedWatch"
 import { useAuth } from "../hooks/useAuth"
 import { spectatorRequest } from "../services/spectators"
@@ -172,6 +173,8 @@ function LiveBoard({ game }) {
             </button>
           </div>
           <LiveClocks game={game} />
+          <ReplayMaterial watch moves={moves} ply={ply} ruleVariant={game.rule_variant}
+            fullFen={live ? game.boards.full : fenForPly(moves, ply, "referee")} />
         </section>
         <aside className="review-page__log-column" aria-label="Public referee log">
           <div className="review-page__log-header">

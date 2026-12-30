@@ -14,6 +14,7 @@ import LoginPage from "./pages/LoginPage"
 import RegisterPage from "./pages/RegisterPage"
 import GamePage from "./pages/GamePage"
 import WatchPage from "./pages/WatchPage"
+import { ReplayLayout } from "./pages/FinishedWatch"
 import ReviewPage from "./pages/Review"
 import TutorPage from "./pages/Tutor"
 import { AchievementPage } from "./components/Achievements"
@@ -224,7 +225,6 @@ export function AppRoutes() {
           <Route path="/tournaments/history" element={<TournamentIndex key="history" scope="history" />} />
           <Route path="/tournaments/:code" element={<TournamentPage />} />
           <Route path="/:code" element={<ShortCode />} />
-          <Route path="/game/:gameCode/watch" element={<WatchPage />} />
           <Route path="/join/:gameCode" element={<JoinPage />} />
           <Route
             path="/game/:gameCode"
@@ -234,14 +234,10 @@ export function AppRoutes() {
               </RequireAuth>
             )}
           />
-          <Route
-            path="/game/:gameCode/review"
-            element={(
-              <RequireAuth>
-                <ReviewPage />
-              </RequireAuth>
-            )}
-          />
+          <Route path="/game/:gameCode" element={<ReplayLayout />}>
+            <Route path="watch" element={<WatchPage />} />
+            <Route path="review" element={<RequireAuth><ReviewPage /></RequireAuth>} />
+          </Route>
           <Route
             path="/game/:gameCode/review/tutor"
             element={(

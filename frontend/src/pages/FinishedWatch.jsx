@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react"
-import { Link } from "react-router"
+import { Link, Outlet, useOutletContext, useParams } from "react-router"
 import { PIECE_ASSETS } from "../components/chessboard"
 import AuthLegalNotice from "../components/AuthLegalNotice"
 import { useAuth } from "../hooks/useAuth"
 import { useGameReview } from "../hooks/useGameReview"
 import { formatCompletedResult } from "../utils/gameSummary"
-import { ReviewContent } from "./Review"
+import { ReviewStats } from "./Review"
+
+// Keep the completed replay in this route subtree, out of history and browser storage.
+export function ReplayLayout() {
+  const { gameCode } = useParams()
+  const { user } = useAuth()
+  const [replay, setReplay] = useState(null)
+  const prepared = replay?.code === gameCode && replay.user === user ? replay : null
+  function prepare(review, pieces) {
+    setReplay({ code: gameCode, user, review, pieces })
+  }
+  return <Outlet context={{ prepared, prepare }} />
+}
 
 function FinishBanner({ label, title, message, children }) {
   return (
@@ -62,7 +74,7 @@ function useReplayPieces() {
 }
 
 function Result({ code, review }) {
-  const [open, setOpen] = useState(false)
+  const { prepare } = useOutletContext()
   const pieces = useReplayPieces()
   const { game } = review
   const { result } = game
@@ -73,11 +85,12 @@ function Result({ code, review }) {
       <FinishBanner label={result ? "Game ended · " + score : "Game ended"}
         title={formatCompletedResult(result, game[winner]?.username)}
         message={pieces ? "You can replay this game offline in this tab." : "Replay the game at your own pace."}>
-        <button type="button" className="button-link--primary" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span aria-hidden="true">{open ? "▴" : "▶"}</span>{open ? "Hide replay" : "Review game"}
-        </button>
+        <Link className="button-link button-link--primary" to={`/game/${encodeURIComponent(code)}/review`}
+          onClick={() => prepare(review, pieces ?? PIECE_ASSETS)}>
+          <span aria-hidden="true">▶</span>Review game
+        </Link>
       </FinishBanner>
-      <ReviewContent gameRef={code} review={review} showBoard={open} pieces={pieces ?? PIECE_ASSETS} />
+      <ReviewStats gameRef={code} game={game} />
     </>
   )
 }

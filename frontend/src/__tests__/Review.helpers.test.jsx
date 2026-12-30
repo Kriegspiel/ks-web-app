@@ -99,6 +99,19 @@ describe("ReviewPage helper functions", () => {
     expect(h.ratingValue(1500)).toBe("1500")
   })
 
+  it("distinguishes promotion from losing a pawn and credits announced reserve pieces to the capturer", () => {
+    const moves = [
+      { ply: 1, color: "white", move_done: true, uci: "a7a8q", answer: { main: "REGULAR_MOVE" } },
+      { ply: 2, color: "black", move_done: true, uci: "b8a8", answer: { main: "CAPTURE_DONE", captured_piece_announcement: "pawn" } },
+    ]
+    const promotion = h.replayMaterialStatus({ moves, ply: 1, ruleVariant: "rand", fullFen: "Q~r2k3/8/8/8/8/8/8/4K3" })
+    expect(promotion.material.white).toEqual({ piecesRemaining: 2, piecesCaptured: 0, pawnsRemaining: 0, pawnsCaptured: 0 })
+    const capture = h.replayMaterialStatus({ moves, ply: 2, ruleVariant: "crazykrieg", fullFen: "r3k3/8/8/8/8/8/8/4K3[p]" })
+    expect(capture.material.white.piecesCaptured).toBe(1)
+    expect(capture.reserves.black).toEqual({ ...h.emptyReserveSummary(), pawns: 1 })
+    expect(capture.reserves.white).toEqual(h.emptyReserveSummary())
+  })
+
   it("computes replay board overlays, reserves, material, clocks, and labels", () => {
     expect(h.movesUpToPly(null, null)).toEqual([])
     expect(h.movesUpToPly([{ ply: 1 }], { lastPly: "bad" })).toEqual([])
@@ -115,10 +128,10 @@ describe("ReviewPage helper functions", () => {
     expect(h.reserveCountForPiece({ queens: 2 }, "Q")).toBe(2)
     expect(h.reserveCountForPiece({}, "Q")).toBe(0)
     expect(h.reserveCountForPiece({}, "X")).toBe(0)
-    expect(h.replayReserveStatus({ moves: [], selectedPlyGroup: null, ruleVariant: "berkeley" })).toEqual({ white: h.emptyReserveSummary(), black: h.emptyReserveSummary() })
-    expect(h.replayReserveStatus({
+    expect(h.replayMaterialStatus({ moves: [], ply: 0, ruleVariant: "berkeley" }).reserves).toBeNull()
+    expect(h.replayMaterialStatus({
       ruleVariant: "crazykrieg",
-      selectedPlyGroup: { lastPly: 3 },
+      ply: 3,
       moves: [
         { ply: 0, color: "black", move_done: false, answer: { main: "CAPTURE_DONE", captured_piece_announcement: "rook" } },
         { ply: 1, color: "white", move_done: true, answer: { main: "CAPTURE_DONE", captured_piece_announcement: "queen" } },
@@ -126,23 +139,26 @@ describe("ReviewPage helper functions", () => {
         { ply: 3, color: "black", move_done: true, answer: { main: "3", captured_piece_announcement: "dragon" } },
         { ply: 3, color: "black", move_done: true, answer: {} },
       ],
-    }).white.queens).toBe(0)
+    }).reserves.white.queens).toBe(0)
 
     expect(h.countPiecesInFen(null)).toBeNull()
     expect(h.countPiecesInFen("[] w - - 0 1")).toBeNull()
-    expect(h.countPiecesInFen("8/8/8/8/8/8/8/K6k w - - 0 1")).toEqual({ white: 1, black: 1 })
-    expect(h.replayMaterialStatus({ moves: [], selectedPlyGroup: null, ruleVariant: "wild16", fullFen: "8/8/8/8/8/8/8/K6k w - - 0 1" })).toEqual({
-      white: { piecesRemaining: 1, pawnsCaptured: 0 },
-      black: { piecesRemaining: 1, pawnsCaptured: 0 },
+    expect(h.countPiecesInFen("4k3/1p6/8/8/8/8/8/K5Q~1[PNp] w - - 0 1")).toEqual({
+      white: { piecesRemaining: 2, pawnsRemaining: 0 },
+      black: { piecesRemaining: 2, pawnsRemaining: 1 },
+    })
+    expect(h.replayMaterialStatus({ moves: [], ply: 0, ruleVariant: "wild16", fullFen: "8/8/8/8/8/8/8/K6k w - - 0 1" }).material).toEqual({
+      white: { piecesRemaining: 1, piecesCaptured: 0, pawnsRemaining: 0, pawnsCaptured: 0 },
+      black: { piecesRemaining: 1, piecesCaptured: 0, pawnsRemaining: 0, pawnsCaptured: 0 },
     })
     expect(h.replayMaterialStatus({
       moves: [{ ply: 1, color: "white", move_done: true, answer: { main: "CAPTURE_DONE" } }],
-      selectedPlyGroup: { lastPly: 1 },
+      ply: 1,
       ruleVariant: "berkeley",
       fullFen: "",
-    })).toEqual({
-      white: { piecesRemaining: 16, pawnsCaptured: null },
-      black: { piecesRemaining: 15, pawnsCaptured: null },
+    }).material).toEqual({
+      white: { piecesRemaining: 16, piecesCaptured: 0, pawnsRemaining: null, pawnsCaptured: null },
+      black: { piecesRemaining: 15, piecesCaptured: 1, pawnsRemaining: null, pawnsCaptured: null },
     })
     expect(h.replayClockSettings(null)).toEqual({ base: 1500, increment: 10 })
     expect(h.replayClockSettings({ base: 60, increment: 2 })).toEqual({ base: 60, increment: 2 })
@@ -216,7 +232,7 @@ describe("ReviewPage helper functions", () => {
     expect(h.formatReviewLogSummary([])).toBe("0 turns · 0 entries")
     expect(h.formatReviewLogSummary([{ white: { moves: [1] }, black: null }])).toBe("1 turn · 1 entry")
 
-    render(<h.ReviewReservePieces color="white" reserve={{ pawns: 1, knights: 0, bishops: 0, rooks: 0, queens: 0 }} />)
+    render(<h.ReservePieces color="white" reserve={{ pawns: 1, knights: 0, bishops: 0, rooks: 0, queens: 0 }} />)
     expect(screen.getByLabelText("White reserve")).toBeInTheDocument()
 
     const onSelectMove = vi.fn()

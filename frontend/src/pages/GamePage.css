@@ -401,8 +401,8 @@
   font-weight: 800;
 }
 
-.game-reserve-piece:not(:disabled):hover,
-.game-reserve-piece:not(:disabled):focus-visible,
+button.game-reserve-piece:not(:disabled):hover,
+button.game-reserve-piece:not(:disabled):focus-visible,
 .game-reserve-piece--selected {
   border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
   background: color-mix(in srgb, var(--surface-strong) 72%, var(--accent) 28%);

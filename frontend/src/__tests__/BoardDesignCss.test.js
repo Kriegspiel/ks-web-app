@@ -197,12 +197,11 @@ describe("shared board design", () => {
     expect(toolbar).not.toMatch(/(?:padding|border|background):/)
   })
 
-  it("keeps black reserve and phantom thumbnails visible on dark controls", () => {
+  it("keeps shared black reserve and phantom thumbnails visible on dark controls", () => {
     for (const [path, selector] of [
       ["components/PhantomTray.css", ".phantom-piece__symbol"],
       ["pages/GamePage.css", ".game-reserve-piece img"],
       ["pages/GamePage.css", ".phantom-menu__piece-symbol"],
-      ["pages/Review.css", ".review-page__reserve-piece img"],
     ]) {
       expect(rule(readCss(path), selector)).toContain("background: #f7fafc;")
     }
