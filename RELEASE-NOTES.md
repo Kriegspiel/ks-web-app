@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.25 — First achievement dates
+
+The general achievement page shows the first UTC date anyone earned each level, even when you’re signed in. Open a player’s ladder to see their own dates.
+
 ## 1.7.24 — Profile stats controls
 
 The rating and chart switches on profiles now match the Lobby and Review controls. The labels have more room, and the selected option stands out in both themes.
