@@ -8,6 +8,9 @@ import { buildCampaignVisitPayload } from "../attribution"
 const auth = vi.hoisted(() => ({ user: null, bootstrapping: false }))
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => auth }))
 
+const getProfile = vi.hoisted(() => vi.fn())
+vi.mock("../services/api", () => ({ userApi: { getProfile } }))
+
 const fetchMock = vi.fn()
 const send = value => ({ ok: true, json: async () => value })
 const next = value => fetchMock.mockResolvedValueOnce(send(value))
@@ -26,6 +29,7 @@ function watch() {
 }
 beforeEach(() => {
   vi.useFakeTimers()
+  getProfile.mockReset()
   auth.user = null
   auth.bootstrapping = false
   vi.stubGlobal("fetch", fetchMock.mockReset().mockImplementation(() => new Promise(() => {})))
@@ -44,6 +48,8 @@ describe("spectator access", () => {
     render(<MemoryRouter><PublicGames /></MemoryRouter>)
     expect(screen.getByText("Checking for games…")).toBeInTheDocument()
     await tick()
+    expect(screen.getByRole("link", { name: "Anna" })).toHaveAttribute("href", "/user/Anna")
+    expect(screen.getByRole("link", { name: "Bo" })).toHaveAttribute("href", "/user/Bo")
     expect(screen.getByRole("link", { name: "Watch Anna vs Bo" })).toHaveAttribute("href", "/game/ABC234/watch")
     expect(fetchMock).toHaveBeenCalledWith("/api/game/public/live", expect.objectContaining({ method: "GET" }))
     await tick(3000)
@@ -52,6 +58,46 @@ describe("spectator access", () => {
     expect(screen.getByText(/No public games/)).toBeInTheDocument()
     await tick(6000)
     expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it("links both seats and labels catalog bots without changing the watch links", async () => {
+    const games = [
+      { ...item, white: "fil", black: "SimpleHeuristics" },
+      { ...item, game_code: "DEF567", white: "randobot", black: "fil" },
+    ]
+    next(games)
+    const lobby = bots => <MemoryRouter><PublicGames botUsernames={bots} viewer={{ username: "fil" }} /></MemoryRouter>
+    const { rerender } = render(lobby(null))
+    await tick()
+    expect(screen.getByRole("link", { name: "SimpleHeuristics" })).toHaveAttribute("href", "/user/SimpleHeuristics")
+    rerender(lobby(new Set(["simpleheuristics", "randobot"])))
+    expect(screen.getAllByRole("link", { name: "fil" })).toHaveLength(2)
+    expect(screen.getByRole("link", { name: "SimpleHeuristics (bot)" })).toHaveAttribute("href", "/user/SimpleHeuristics")
+    expect(screen.getByRole("link", { name: "randobot (bot)" })).toHaveAttribute("href", "/user/randobot")
+    expect(screen.getByRole("link", { name: "Watch fil vs SimpleHeuristics" })).toHaveAttribute("href", "/game/ABC234/watch")
+    expect(getProfile).not.toHaveBeenCalled()
+  })
+
+  it("checks missing roles once per player and keeps links when a profile is unavailable", async () => {
+    const games = [
+      { ...item, white: "Offline", black: "Robin" },
+      { ...item, game_code: "DEF567", white: "Robin", black: "Offline" },
+      { ...item, game_code: "GHI890", white: "A+B", black: "Robin" },
+    ]
+    next(games)
+    next(games)
+    getProfile.mockImplementation(async username => {
+      if (username === "A+B") throw new Error("offline")
+      return { role: username === "Offline" ? "bot" : "user" }
+    })
+    render(<MemoryRouter><PublicGames botUsernames={new Set()} /></MemoryRouter>)
+    await tick()
+    await tick(3000)
+    expect(getProfile).toHaveBeenCalledTimes(3)
+    expect(screen.getAllByRole("link", { name: "Offline (bot)" })).toHaveLength(2)
+    expect(screen.getAllByRole("link", { name: "Robin" })).toHaveLength(3)
+    expect(screen.getByRole("link", { name: "A+B" })).toHaveAttribute("href", "/user/A%2BB")
+    expect(screen.getByRole("link", { name: "Watch A+B vs Robin" })).toHaveAttribute("href", "/game/GHI890/watch")
   })
 
   it("shows both choices, requests, viewer names and guests, and copies a single stable link", async () => {

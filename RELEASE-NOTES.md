@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.6 — Player profiles in Public games
+
+Both names in a public game link to the players’ profiles. Bot names include “(bot)”, just as they do in Open games. Watch still opens the spectator view.
+
 ## 1.7.5 — Compact open games
 
 Each open game shows its copyable code immediately after the opponent’s name. Join sits beside the rules and color, moving below them only when the row is too narrow.

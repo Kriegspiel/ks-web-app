@@ -85,6 +85,9 @@
 }
 .spectator-row { border-top: 1px solid var(--border); }
 .spectator-row > div { flex: 1 1 12rem; }
+.public-games .spectator-row > div { flex-basis: 14rem; }
+.public-games .lobby-player-link { display: inline-block; max-width: 100%; }
+.public-games .spectator-row .button-link { margin-inline-start: auto; }
 .spectator-copy input { flex: 1 1 15rem; min-width: 0; }
 .spectator-viewers {
   margin: 0;
