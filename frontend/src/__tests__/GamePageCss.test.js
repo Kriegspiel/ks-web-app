@@ -39,7 +39,11 @@ describe("GamePage CSS", () => {
     expect(css).toContain(".game-status-card__copy-row")
     const shared = readFileSync(resolve(process.cwd(), "src/components/CopyCode.css"), "utf8")
     expect(shared).toContain("button.copy-code:hover,\nbutton.copy-code:focus-visible")
-    expect(shared).toContain("min-height: 44px;")
+    const button = shared.match(/button\.copy-code\s*\{([^}]+)\}/)[1]
+    expect(button).toContain("min-height: 44px;")
+    expect(button).toContain("grid-template: 1.375rem / auto 1.375rem;")
+    expect(button).toContain("font: 500 0.75rem/")
+    expect(button).toContain("color: var(--muted);")
     expect(shared).toContain("button.copy-code:focus-visible::before")
     expect(shared).toContain('button.copy-code:has(> [role="status"])')
     expect(shared).toContain('button.copy-code:has(> [role="alert"])')
