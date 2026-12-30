@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.14 — Tournament details
+
+Tournament summaries now show the ruleset, time control and duration without the redundant “Rated” label.
+
 ## 1.7.13 — Smaller game and tournament codes
 
 Game and tournament codes now take up less space beside names and titles. The full tap target and copy confirmation stay the same.

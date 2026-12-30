@@ -319,6 +319,7 @@ it.each([
 it("counts down to matchmaking close and explains the Arena in plain language", async () => {
   page()
   expect(await screen.findByText("00:59:48")).toBeInTheDocument()
+  expect(screen.getByText("Berkeley · 5+10 · 60 min")).toBeVisible()
   const rules = screen.getByRole("heading", { name: "Arena rules" }).closest("section")
   expect(rules.querySelector("ul")).toHaveTextContent(/Join or leave.*at least one game.*final standings/)
   expect(rules).toHaveTextContent("1 point for a win and ½ point for a draw")

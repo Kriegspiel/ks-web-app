@@ -183,7 +183,7 @@ function EventView({ code, token, returned, originalId }) {
             Hosted by <Link to={"/user/" + encodeURIComponent(event.organizer)}>{event.organizer}</Link>
             {" · "}{event.private ? "Private" : "Public"} · {eligibility[event.participants]}
           </p>
-          <strong>{formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · Rated</strong>
+          <strong>{formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min</strong>
         </div>
         {(live || upcoming) && <div className="arena-countdown">{upcoming ? "Starts in" : "Matchmaking ends in"}
           <strong>{formatArenaCountdown(upcoming ? event.start : event.end, event.now)}</strong>
