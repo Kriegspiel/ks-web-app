@@ -3,7 +3,7 @@ import { Link } from "react-router"
 import CopyCode from "../components/CopyCode"
 import TechReportLoadTime from "../components/TechReportLoadTime"
 import { techApi } from "../services/api"
-import { formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import { formatRuleVariant } from "../utils/rules"
 import "./Leaderboard.css"
 
@@ -192,7 +192,7 @@ export default function UsersReportPage() {
                       <td><PlayerLink player={game.white} /></td>
                       <td><PlayerLink player={game.black} /></td>
                       <td>{resultText(game.result)}</td>
-                      <td>{formatUtcDateTime(game.played_at) || "—"}</td>
+                      <td><Timestamp value={game.played_at} fallback={game.played_at || "—"} /></td>
                     </tr>
                   ))}
                 </tbody>

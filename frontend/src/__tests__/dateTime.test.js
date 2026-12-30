@@ -1,18 +1,27 @@
 import { describe, expect, it, vi } from "vitest"
-import { formatUtcDate, formatUtcDateTime, scheduleChoices, viewerZone } from "../utils/dateTime"
+import { timestampParts, scheduleChoices, viewerZone } from "../utils/dateTime"
 
 describe("date and time policy", () => {
   it("shows UTC, local calendar rollover and the offset at the instant", () => {
-    expect(formatUtcDateTime("2027-01-10T00:30:00","America/Los_Angeles")).toBe(
-      "2027-01-10 00:30:00 UTC · 2027-01-09 16:30:00 America/Los_Angeles (UTC−08:00)")
-    expect(formatUtcDateTime("2026-04-05T12:03:12Z","Asia/Kathmandu")).toContain("17:48:12 Asia/Kathmandu (UTC+05:45)")
-    expect(formatUtcDate("2026-04-05")).toBe("2026-04-05")
-    expect(formatUtcDate("")).toBe("")
-    expect(formatUtcDate("invalid")).toBe("invalid")
+    expect(timestampParts("2027-01-10T00:30:00", "America/Los_Angeles")).toEqual({
+      iso: "2027-01-10T00:30:00.000Z", utc: "2027-01-10 00:30:00 UTC",
+      local: "2027-01-09 16:30:00 Los Angeles", detail: "America/Los_Angeles (UTC−08:00)",
+    })
+    expect(timestampParts("2026-04-05T12:03:12Z", "Asia/Kathmandu")).toMatchObject({
+      local: "2026-04-05 17:48:12 Kathmandu", detail: "Asia/Kathmandu (UTC+05:45)",
+    })
+    expect(timestampParts("2026-04-05T12:03:12Z", "America/Argentina/Buenos_Aires").local).toBe("2026-04-05 09:03:12 Buenos Aires")
     expect(viewerZone()).toBeTruthy()
     const probe = vi.spyOn(Intl, "DateTimeFormat").mockImplementationOnce(() => { throw new Error() })
-    expect(formatUtcDateTime("2026-04-05T12:03:12Z")).toBe("2026-04-05 12:03:12 UTC")
+    expect(timestampParts("2026-04-05T12:03:12Z")).toEqual({ iso: "2026-04-05T12:03:12.000Z", utc: "2026-04-05 12:03:12 UTC" })
     probe.mockRestore()
+  })
+  it("keeps repeated local times distinct using the offset on that side of the transition", () => {
+    const zone = "America/New_York"
+    const [early, late] = scheduleChoices("2024-11-03T01:30", zone).map(iso => timestampParts(iso, zone))
+    expect(early.local).toBe(late.local)
+    expect(early.detail).toBe("America/New_York (UTC−04:00)")
+    expect(late.detail).toBe("America/New_York (UTC−05:00)")
   })
   it("rejects skipped local minutes and lists both repeated minutes",()=>{
     const zone="America/New_York"

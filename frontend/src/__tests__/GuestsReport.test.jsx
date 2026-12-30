@@ -118,7 +118,7 @@ describe("GuestsReportPage", () => {
     expect(screen.getByRole("link", { name: "guest_mikhail_tal" })).toHaveAttribute("href", "/user/guest_mikhail_tal")
     expect(screen.getByRole("link", { name: "guest_judit_polgar" })).toHaveAttribute("href", "/user/guest_judit_polgar")
     expect(screen.getByText("2026-04-01")).toBeInTheDocument()
-    expect(screen.getByText(/^2026-04-04 13:00:00 UTC · /)).toBeInTheDocument()
+    expect(screen.getByText(/^2026-04-04 13:00:00 UTC$/, { selector: "time" })).toBeInTheDocument()
     expect(screen.getByRole("columnheader", { name: /Non-timeout endings/ })).toBeInTheDocument()
     expect(screen.getByRole("columnheader", { name: /Total time played/ })).toBeInTheDocument()
     expect(within(screen.getByRole("row", { name: /guest_mikhail_tal/ })).getByText("1")).toBeInTheDocument()

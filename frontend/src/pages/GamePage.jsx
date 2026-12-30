@@ -1,7 +1,8 @@
 import { GameAwards } from "../components/Achievements"
 import { useObservedGame } from "../hooks/useAchievements"
 import { arenaEntry } from "../services/tournaments"
-import { formatUtcDateTime as timestamp } from "../utils/dateTime"
+import { formatDuration, formatResultReason, normalizeRatings, ratingValue } from "../utils/gameSummary"
+import Timestamp from "../components/Timestamp"
 import { SpectatorControls } from "../components/Spectators"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
@@ -1279,18 +1280,6 @@ function getRecentCaptureSquares(gameState) {
   return []
 }
 
-function normalizeRatings(source) {
-  const ratings = source?.ratings ?? {}
-  const overall = ratings?.overall?.elo ?? source?.elo ?? null
-  const vsHumans = ratings?.vs_humans?.elo ?? null
-  const vsBots = ratings?.vs_bots?.elo ?? null
-  return {
-    overall: overall == null ? null : Number(overall),
-    vsHumans: vsHumans == null ? null : Number(vsHumans),
-    vsBots: vsBots == null ? null : Number(vsBots),
-  }
-}
-
 function ratingNumber(value) {
   if (value == null) {
     return null
@@ -1298,68 +1287,6 @@ function ratingNumber(value) {
 
   const number = Number(value)
   return Number.isFinite(number) ? number : null
-}
-
-function ratingValue(value) {
-  return Number.isFinite(value) ? String(value) : "—"
-}
-
-function formatUtcDateTime(value) {
-  if (!value) {
-    return "—"
-  }
-
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return "—"
-  }
-
-  return timestamp(value)
-}
-
-function formatDuration(startValue, endValue) {
-  const start = new Date(startValue)
-  const end = new Date(endValue)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
-    return "—"
-  }
-
-  let remaining = Math.floor((end.getTime() - start.getTime()) / 1000)
-  const days = Math.floor(remaining / 86400)
-  remaining -= days * 86400
-  const hours = Math.floor(remaining / 3600)
-  remaining -= hours * 3600
-  const minutes = Math.floor(remaining / 60)
-  const seconds = remaining - minutes * 60
-
-  const parts = []
-  if (days) parts.push(`${days}d`)
-  if (hours || days) parts.push(`${hours}h`)
-  if (minutes || hours || days) parts.push(`${minutes}m`)
-  parts.push(`${seconds}s`)
-  return parts.join(" ")
-}
-
-function formatResultReason(value) {
-  if (typeof value !== "string" || !value.trim()) {
-    return ""
-  }
-
-  const normalized = value.trim().toLowerCase()
-  const known = {
-    checkmate: "checkmate",
-    resignation: "resignation",
-    timeout: "timeout",
-    time: "timeout",
-    stalemate: "stalemate",
-    insufficient: "insufficient material",
-    too_many_reversible_moves: "too many reversible moves",
-  }
-  if (known[normalized]) {
-    return known[normalized]
-  }
-
-  return normalized.replace(/[_-]+/g, " ")
 }
 
 function formatCompletedResult(result) {
@@ -1952,7 +1879,6 @@ export const __gamePageInternals = Object.freeze({
   formatRefereeEntryText,
   formatRefereeLogSummary,
   formatResultReason,
-  formatUtcDateTime,
   formatViewerOutcome,
   getAllowedMoveSources,
   getCaptureSquareFromTexts,
@@ -2708,7 +2634,7 @@ export default function GamePage() {
   const blackBeforeRatings = useMemo(() => snapshotRatingsForColor(gameMeta, "black", "before"), [gameMeta])
   const whiteAfterRatings = useMemo(() => snapshotRatingsForColor(gameMeta, "white", "after"), [gameMeta])
   const blackAfterRatings = useMemo(() => snapshotRatingsForColor(gameMeta, "black", "after"), [gameMeta])
-  const completedFinishedAt = formatUtcDateTime(gameMeta?.updated_at)
+  const completedFinishedAt = <Timestamp value={gameMeta?.updated_at} />
   const completedDuration = formatDuration(gameMeta?.created_at, gameMeta?.updated_at)
   const completedHeading = formatViewerOutcome(completedResult, gameState?.your_color)
   const completedSummary = formatCompletedResult(completedResult)

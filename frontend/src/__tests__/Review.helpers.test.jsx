@@ -77,8 +77,6 @@ describe("ReviewPage helper functions", () => {
     expect(h.formatPerspectiveLabel(null)).toBe("Start")
     expect(h.formatPerspectiveLabel({ turnNumber: 2, color: "black" })).toBe("2B")
     expect(h.formatTurnNumber(null)).toBe("0")
-    expect(h.formatUtcDateTime("")).toBe("—")
-    expect(h.formatUtcDateTime("bad")).toBe("—")
     expect(h.formatDuration("bad", "date")).toBe("—")
     expect(h.formatDuration("2026-01-01T00:00:00Z", "2026-01-01T00:00:05Z")).toBe("5s")
     expect(h.formatDuration("2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z")).toBe("1h 0m 0s")

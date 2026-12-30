@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { Link, useSearchParams } from "react-router"
 import TechReportLoadTime from "../components/TechReportLoadTime"
 import { techApi } from "../services/api"
-import { formatUtcDate, formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import "./Leaderboard.css"
 
 const EMPTY_FILTER_VALUE = "__empty__"
@@ -63,11 +63,7 @@ function filterLabel(value) {
 }
 
 function formatStartedDay(value) {
-  return formatUtcDate(value) || value || "—"
-}
-
-function formatLastGame(value) {
-  return formatUtcDateTime(value) || "—"
+  return value || "—"
 }
 
 function formatGameCount(value) {
@@ -588,7 +584,7 @@ export default function GuestsReportPage() {
                             : guestNameLabel(guest)}
                         </td>
                         <td>{formatStartedDay(guest.day_started)}</td>
-                        <td>{formatLastGame(guest.last_game)}</td>
+                        <td><Timestamp value={guest.last_game} fallback={guest.last_game || "—"} /></td>
                         <td>{formatGameCount(guest.number_of_games)}</td>
                         <td>{formatGameCount(guest.non_timeout_games)}</td>
                         <td>{formatTotalTimePlayed(guest.total_time_played_seconds)}</td>

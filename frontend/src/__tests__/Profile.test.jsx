@@ -298,7 +298,7 @@ describe("ProfilePage", () => {
 
     await screen.findByRole("heading", { name: "fil" })
     expect(mockApi.userApi.getGameHistory).toHaveBeenCalledWith("fil", 1, 20, { includeFilterOptions: false })
-    expect(screen.getByText(/^Member since 2026-01-01 .* UTC · /)).toBeInTheDocument()
+    expect(screen.getByText("Member since")).toHaveTextContent("Member since 2026-01-01 00:00:00 UTC")
     expect(screen.getByRole("region", { name: "Player tier" })).toBeInTheDocument()
     expect(within(screen.getByRole("region", { name: "Player tier" })).getByRole("link", { name: "Player tier: Tier T2 Club. View subscription options" })).toHaveAttribute("href", "/subscription")
     expect(screen.getByRole("heading", { name: "Tier T2 Club" })).toBeInTheDocument()
@@ -1174,7 +1174,7 @@ describe("ProfilePage", () => {
     renderProfile("/user/llm_haiku")
 
     await screen.findByRole("heading", { name: "llm_haiku" })
-    expect(screen.getByText("Member since Unknown.")).toBeInTheDocument()
+    expect(screen.getByText("Member since Unknown")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Tier T2 Club" })).toBeInTheDocument()
     expect(screen.getByText("Claude Haiku 4.5 model bot for T2 Club (reasoning: enabled).")).toBeInTheDocument()
     expect(screen.getByText(/Email address of this bot owner is unknown\./i)).toBeInTheDocument()

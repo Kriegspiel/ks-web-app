@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from "react-router"
 import CopyCode from "../components/CopyCode"
 import { useTournamentFeed } from "../services/tournaments"
 import { formatRuleVariant } from "../utils/rules"
-import { formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import TournamentForm from "./TournamentForm"
 import "./Tournaments.css"
 
@@ -16,7 +16,7 @@ export function EventRows({ events }) {
       </div>
       <span className={"event-phase " + event.phase}>{event.phase}</span>
       <span className="wide">Arena · {formatRuleVariant(event.rule_variant)} · {event.minutes}+10 · {event.duration} min · {event.entrants} entrants</span>
-      <span className="wide">{event.phase === "live" ? "Ends " + formatUtcDateTime(event.end) : formatUtcDateTime(event.start)}</span>
+      <span className="wide">{event.phase === "live" && "Ends "}<Timestamp value={event.phase === "live" ? event.end : event.start} /></span>
     </li>
   )}</ul>
 }

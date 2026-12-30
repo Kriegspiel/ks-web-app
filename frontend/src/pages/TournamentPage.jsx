@@ -4,7 +4,7 @@ import CopyCode from "../components/CopyCode"
 import { useAuth } from "../hooks/useAuth"
 import { getBots } from "../services/api"
 import { arenaEntry, tournamentRequest } from "../services/tournaments"
-import { formatUtcDateTime } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
 import { formatRuleVariant } from "../utils/rules"
 import TournamentForm from "./TournamentForm"
 
@@ -189,7 +189,7 @@ function EventView({ code, token, returned, originalId }) {
           <strong>{formatArenaCountdown(upcoming ? event.start : event.end, event.now)}</strong>
         </div>}
       </header>
-      <div className="arena-times"><span>Starts {formatUtcDateTime(event.start)}</span><span>Ends {formatUtcDateTime(event.end)}</span></div>
+      <div className="arena-times"><span>Starts <Timestamp value={event.start} /></span><span>Ends <Timestamp value={event.end} /></span></div>
       {event.roster.length > 0 && <p>Selected bots · {event.roster.map(b => b.username).join(", ")}</p>}
       {(!event.private || event.owner) && <div className="tournament-links">
         <button onClick={() => perform("copy")}>{copied ? "Copied" : event.private ? "Copy invitation" : "Copy link"}</button>

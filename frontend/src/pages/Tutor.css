@@ -20,7 +20,6 @@
 .coach-page .coach-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 2px; flex: 0 0 auto; }
 .coach-page .coach-icon-button:focus-visible, .coach-session-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .coach-icon-control { display: inline-flex; flex: 0 0 auto; }
-.coach-icon-tooltip { position: fixed; z-index: 1100; width: max-content; max-width: min(208px, calc(100vw - 16px)); box-sizing: border-box; padding: .4rem .6rem; border-radius: 2px; background: var(--accent); color: var(--on-accent); box-shadow: none; font-size: .75rem; line-height: 1.4; pointer-events: none; }
 .coach-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .coach-workspace.has-sidebar { grid-template-columns: 260px minmax(0, 1fr); column-gap: 1.25rem; }
 .coach-workspace-bar { display: flex; gap: .75rem; align-items: start; min-width: 0; }

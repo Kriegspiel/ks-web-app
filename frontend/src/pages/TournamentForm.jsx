@@ -3,7 +3,8 @@ import { useNavigate } from "react-router"
 import { viewerBotAccessTier, botAvailableForViewer, isCatalogHiddenBot } from "../botCatalog"
 import { useAuth } from "../hooks/useAuth"
 import { formatRuleVariant, RULESET_OPTIONS, DEFAULT_BOT_RULE_VARIANTS } from "../utils/rules"
-import { viewerZone, formatUtcDateTime, localInput, scheduleChoices } from "../utils/dateTime"
+import Timestamp from "../components/Timestamp"
+import { viewerZone, cityName, localInput, scheduleChoices } from "../utils/dateTime"
 import { tournamentRequest } from "../services/tournaments"
 
 const initial = {
@@ -89,7 +90,7 @@ export default function TournamentForm({ bots, event = initial, onSave }) {
       <option value="now">Start now</option><option value="scheduled">Schedule within 30 days</option>
     </select></label>
     {scheduled && <>
-      <label className="wide">Local start ({zone})<input type="datetime-local" required value={wall} onChange={e => {
+      <label className="wide">Local start ({cityName(zone)})<input type="datetime-local" required value={wall} onChange={e => {
         setWall(e.target.value)
         setChoice(null)
       }} /></label>
@@ -98,12 +99,12 @@ export default function TournamentForm({ bots, event = initial, onSave }) {
         <legend>Which occurrence?</legend>
         {instants.map(iso => <label className="option" key={iso}>
           <input type="radio" name="occurrence" required checked={choice === iso} onChange={() => setChoice(iso)} />
-          {formatUtcDateTime(iso)}
+          <Timestamp value={iso} zone={zone} />
         </label>)}
       </fieldset>}
       {start && <div className="wide arena-times">
-        <span>Starts {formatUtcDateTime(start)}</span>
-        <span>Ends {formatUtcDateTime(new Date(Date.parse(start) + duration * 60000))}</span>
+        <span>Starts <Timestamp value={start} zone={zone} /></span>
+        <span>Ends <Timestamp value={new Date(Date.parse(start) + duration * 60000)} zone={zone} /></span>
       </div>}
     </>}
     {error && <p className="wide auth-error" role="alert">{error}</p>}

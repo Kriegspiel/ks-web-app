@@ -4,14 +4,12 @@ import { badge } from "../../../../ks-content/binary/achievements/render.mjs"
 import library from "../../../../ks-content/binary/achievements/manifest.json"
 import { useAuth } from "../hooks/useAuth"
 import { fetchAchievements, rarity, useAchievements } from "../hooks/useAchievements"
+import Timestamp from "./Timestamp"
 import "./Achievements.css"
 
 const base = import.meta.env.BADGE_ROOT
 const num = n => n.toLocaleString("en-US")
 const playerUrl = name => "/user/" + encodeURIComponent(name)
-const date = iso => new Date(iso.slice(0, 10)).toLocaleDateString("en-GB", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-})
 
 function Medal({ id, level, large = false }) {
   // During a rolling release a newer server can know about more artwork.
@@ -133,9 +131,10 @@ function Earners({ path }) {
   if (!state.data) return <Status state={state} />
   return <div className="ach-players">
     {!state.data.items.length && <p>No players have reached this level yet.</p>}
-    {state.data.items.map(({ username, at }) => <Link key={username} to={playerUrl(username)}>
-      <strong>{username}</strong><time>{date(at)}</time>
-    </Link>)}
+    {state.data.items.map(({ username, at }) => <div className="ach-earner" key={username}>
+      <Link to={playerUrl(username)}><strong>{username}</strong></Link>
+      <Timestamp value={at} />
+    </div>)}
     {(page > 1 || state.data.more) && <nav aria-label="Players">
       <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous players</button>
       <button disabled={!state.data.more} onClick={() => setPage(page + 1)}>Next players</button>
@@ -260,9 +259,10 @@ function LevelList({ item, profile, path, url, retry }) {
                 select(row.level)
                 expand(open ? 0 : row.level)
               }}>
-                <span data-earned={row.level <= current}>Level {num(row.level)}{row.at && <time>{date(row.at)}</time>}</span>
+                <span data-earned={row.level <= current}>Level {num(row.level)}</span>
                 <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
               </button>
+              {row.at && <div className="ach-earned-time"><Timestamp value={row.at} /></div>}
               {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
             </div>
           })}

@@ -1,5 +1,6 @@
 import { GameAwards } from "../components/Achievements"
-import { formatUtcDateTime as timestamp } from "../utils/dateTime"
+import { formatDuration, formatResultReason, normalizeRatings, ratingValue } from "../utils/gameSummary"
+import Timestamp from "../components/Timestamp"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import * as reviewLog from "../utils/reviewLog"
 import BoardViewControls from "../components/BoardViewControls"
@@ -41,64 +42,6 @@ function formatResult(result) {
   return reason ? `${winner} by ${reason}` : winner
 }
 
-function formatResultReason(value) {
-  if (typeof value !== "string" || !value.trim()) {
-    return ""
-  }
-
-  const normalized = value.trim().toLowerCase()
-  const known = {
-    checkmate: "checkmate",
-    resignation: "resignation",
-    timeout: "timeout",
-    time: "timeout",
-    stalemate: "stalemate",
-    insufficient: "insufficient material",
-    too_many_reversible_moves: "too many reversible moves",
-  }
-  if (known[normalized]) {
-    return known[normalized]
-  }
-
-  return normalized.replace(/[_-]+/g, " ")
-}
-
-function formatUtcDateTime(value) {
-  if (!value) {
-    return "—"
-  }
-
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return "—"
-  }
-
-  return timestamp(value)
-}
-
-function formatDuration(startValue, endValue) {
-  const start = new Date(startValue)
-  const end = new Date(endValue)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
-    return "—"
-  }
-
-  let remaining = Math.floor((end.getTime() - start.getTime()) / 1000)
-  const days = Math.floor(remaining / 86400)
-  remaining -= days * 86400
-  const hours = Math.floor(remaining / 3600)
-  remaining -= hours * 3600
-  const minutes = Math.floor(remaining / 60)
-  const seconds = remaining - minutes * 60
-
-  const parts = []
-  if (days) parts.push(`${days}d`)
-  if (hours || days) parts.push(`${hours}h`)
-  if (minutes || hours || days) parts.push(`${minutes}m`)
-  parts.push(`${seconds}s`)
-  return parts.join(" ")
-}
-
 function secondsBetween(startValue, endValue) {
   const start = new Date(startValue ?? "")
   const end = new Date(endValue ?? "")
@@ -106,18 +49,6 @@ function secondsBetween(startValue, endValue) {
     return 0
   }
   return Math.floor((end.getTime() - start.getTime()) / 1000)
-}
-
-function normalizeRatings(source) {
-  const ratings = source?.ratings ?? {}
-  const overall = ratings?.overall?.elo ?? source?.elo ?? null
-  const vsHumans = ratings?.vs_humans?.elo ?? null
-  const vsBots = ratings?.vs_bots?.elo ?? null
-  return {
-    overall: overall == null ? null : Number(overall),
-    vsHumans: vsHumans == null ? null : Number(vsHumans),
-    vsBots: vsBots == null ? null : Number(vsBots),
-  }
 }
 
 function historicalRatingsForColor(game, color) {
@@ -140,10 +71,6 @@ function historicalRatingsForColor(game, color) {
     vsHumans: track === "vs_humans" ? Number(specific) : current.vsHumans,
     vsBots: track === "vs_bots" ? Number(specific) : current.vsBots,
   }
-}
-
-function ratingValue(value) {
-  return Number.isFinite(value) ? String(value) : "—"
 }
 
 function movesUpToPly(moves, group) {
@@ -444,7 +371,6 @@ export const __reviewPageInternals = Object.freeze({
   formatResult,
   formatResultReason,
   formatReviewLogSummary,
-  formatUtcDateTime,
   historicalRatingsForColor,
   isCastlingMove,
   isCastlingUci,
@@ -806,8 +732,8 @@ export default function ReviewPage() {
     }),
     [game?.created_at, game?.time_control, moves, selectedPlyGroup],
   )
-  const startedAt = formatUtcDateTime(game?.created_at)
-  const endedAt = formatUtcDateTime(game?.updated_at)
+  const startedAt = <Timestamp value={game?.created_at} />
+  const endedAt = <Timestamp value={game?.updated_at} />
   const duration = formatDuration(game?.created_at, game?.updated_at)
   const whiteCurrentRatings = normalizeRatings(game?.white)
   const blackCurrentRatings = normalizeRatings(game?.black)

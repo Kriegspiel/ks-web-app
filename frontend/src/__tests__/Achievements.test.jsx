@@ -197,10 +197,10 @@ it("shows the entire ladder in order, keeps dates and rarity, and pages only the
   mount("/achievements/old-friends?username=Alice")
   expect(await screen.findByText("Alice · Level 2")).toBeVisible()
   expect(screen.getByText("← Alice")).toHaveAttribute("href", "/user/Alice?badge=old-friends#achievements")
-  expect(screen.getAllByText("4 May 2026")).toHaveLength(2)
+  expect(screen.getAllByText("2026-05-04 01:22:33 UTC", { selector: "time" })).toHaveLength(2)
   expect(screen.queryByLabelText(/Next levels|Previous levels/)).toBeNull()
   await screen.findByText("Level 38")
-  const labels = [...document.querySelectorAll(".ach-step [data-earned]")].map(node => node.textContent.replace("4 May 2026", ""))
+  const labels = [...document.querySelectorAll(".ach-step [data-earned]")].map(node => node.textContent)
   expect(labels).toEqual(Array.from({length:38}, (_,i) => "Level " + (i+1)))
   expect(fetch).toHaveBeenCalledTimes(5)
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([0,9,17,25,33].map(

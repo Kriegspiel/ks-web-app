@@ -296,3 +296,23 @@ summary:focus-visible {
   html { scroll-behavior: auto; }
   body { transition: none; }
 }
+
+.app-tooltip { position: fixed; z-index: 1100; width: max-content; overflow-wrap: anywhere; box-sizing: border-box; padding: .4rem .6rem; border-radius: 2px; background: var(--accent); color: var(--on-accent); box-shadow: none; font-size: .75rem; line-height: 1.4; pointer-events: none; }
+
+time.timestamp {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: top;
+  text-align: left;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+td time.timestamp { white-space: nowrap; }
+time.timestamp[tabindex] { cursor: help; }
+time.timestamp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

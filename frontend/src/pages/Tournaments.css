@@ -43,7 +43,8 @@
 .arena-header h1 { margin: .55rem 0; }
 .arena-countdown { display: grid; gap: .3rem; font-variant-numeric: tabular-nums; }
 .arena-countdown strong { font-size: clamp(1.55rem, 7.2vw, 2rem); overflow-wrap: normal; }
-.arena-times { display: grid; gap: .3rem; }
+.arena-times { display: grid; gap: .625rem; }
+.arena-times > span { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); justify-items: start; line-height: 1.125rem; }
 .arena-seat { background: var(--lobby-stats-bg); padding: 1rem 1.25rem; margin-top: 1rem; }
 .arena-seat .tournament-links { margin-bottom: 0; }
 .arena-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-block: 2rem; }
