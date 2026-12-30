@@ -217,6 +217,7 @@
 .ach-summary span { color: #dfe6fa; }
 .ach-level-title { margin: 1.35rem 0 .3rem; font-size: 1.3rem; font-weight: 700; }
 .ach-sub { margin-top: .55rem; text-wrap: balance; }
+.ach-sub span { white-space: nowrap; }
 .ach-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 23% 25%;
@@ -228,11 +229,13 @@
 }
 .ach-columns span:first-child { text-align: left; font-weight: 700; position: relative; }
 .ach-head { font-weight: 700; font-size: .8rem; color: var(--muted); }
-/* Eight rows with a 66px button and a 1px divider reserve the scroll range. */
+/* Reserve eight rows, including the date line and padding where applicable. */
 .ach-waiting {
-  min-height: calc(8 * 67px);
-  background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px 67px);
+  --row-height: 67px;
+  min-height: calc(8 * var(--row-height));
+  background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px var(--row-height));
 }
+.ach-waiting[data-dated="true"] { --row-height: calc(67px + 2.8rem); }
 .ach-step { border-top: 1px solid var(--border); position: relative; }
 .ach-step button.ach-columns { border: 0; border-radius: 0; background: transparent; min-height: 66px; }
 .ach-step button.ach-columns:hover { background: var(--accent-soft); }

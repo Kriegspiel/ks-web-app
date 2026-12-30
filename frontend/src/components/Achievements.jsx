@@ -225,16 +225,21 @@ function LevelList({ item, profile, path, url, retry }) {
       </div>
     </header>
     <h2 className="ach-level-title">Level rarity</h2>
-    <p className="ach-sub">Players who reached each level or higher.{highest > 1 && " Levels 1–" + num(highest) + "."}</p>
+    <p className="ach-sub">Players who reached each level or higher.
+      {highest > 1 && <span> Levels 1–{num(highest)}.</span>}
+      {!profile && " Dates show when each level was first earned."}
+    </p>
     <div className="ach-columns ach-head"><span>Level</span><span>Players</span><span>Rarity</span></div>
     <div ref={list}>
       {Array.from({ length: pageCount }, (_, index) => {
         const rows = pages[index]
-        return <div key={index} data-page={index} className={rows ? "" : "ach-waiting"}>
+        return <div key={index} data-page={index} data-dated={!profile || index * pageSize < current}
+          className={rows ? "" : "ach-waiting"}>
           {rows === false && <button onClick={retry}>Retry achievements</button>}
           {rows && rows.map(row => {
             const open = row.level === expanded
             const marked = row.level === highlighted
+            const date = profile ? row.at : row.first_at
             return <div key={row.level} className="ach-step" data-current={marked}>
               <div className="ach-level-row">
                 <button className="ach-columns" aria-expanded={open} aria-current={marked}
@@ -242,7 +247,7 @@ function LevelList({ item, profile, path, url, retry }) {
                   <span data-earned={row.level <= current}>Level {num(row.level)}</span>
                   <span>{num(row.holders)}</span><strong>{rarity(row.holders, population)}</strong>
                 </button>
-                {row.at && <div className="ach-earned-time"><Timestamp value={row.at} dateOnly /></div>}
+                {date && <div className="ach-earned-time"><Timestamp value={date} dateOnly /></div>}
               </div>
               {open && <Earners path={path + "/" + row.level + "/players?generation=" + generation} />}
             </div>

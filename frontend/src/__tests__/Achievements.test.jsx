@@ -186,9 +186,36 @@ function respond(url, highest = 38) {
   const start = 1 + Math.floor((selected - 1) / 8) * 8
   const items = Array.from({length:Math.min(8,highest-start+1)}, (_,i) => ({
     level: start+i, at: start+i<=current?at:null, holders:Math.max(1,12-start-i),
+    first_at: start+i === 1 ? "2026-04-04T00:15:00Z" : "2026-04-12T23:18:00Z",
   }))
   return ok({ ...badge, current, selected, highest, items, population:123, generation:"g" })
 }
+
+it.each([null, {username: "Bob"}])("shows the first UTC award per level on the general ladder for viewer %j", async user => {
+  auth.user = user
+  fetch.mockImplementation(url => respond(url))
+  mount("/achievements/old-friends?level=1")
+  await screen.findByText("Level 38")
+  expect(screen.getByText(/Dates show when each level was first earned/)).toBeVisible()
+  const dates = document.querySelectorAll(".ach-earned-time time")
+  expect(dates).toHaveLength(38)
+  expect(dates[0]).toHaveTextContent(/^2026-04-04$/)
+  expect(dates[8]).toHaveTextContent(/^2026-04-12$/)
+  expect(document.querySelectorAll("[data-earned=true]")).toHaveLength(user ? 2 : 0)
+  expect(screen.queryByText("2026-05-04")).toBeNull()
+  fireEvent.click(screen.getByText("Level 9", {selector:"button span"}))
+  await screen.findByText("Alice")
+  expect(document.querySelector("[data-current=true] .ach-earned-time time")).toHaveTextContent(/^2026-04-12$/)
+  expect(screen.getByText("Alice").closest(".ach-earner").querySelector("time")).toHaveTextContent(/^2026-05-04$/)
+})
+
+it("leaves a level without any public awards undated", async () => {
+  fetch.mockResolvedValue(ok({ ...badge, current:0, selected:1, highest:1, population:123, generation:"g",
+    items:[{level:1, at:null, first_at:null, holders:0}] }))
+  mount("/achievements/old-friends")
+  expect(await screen.findByText("0 of 123 players")).toBeVisible()
+  expect(document.querySelector(".ach-earned-time")).toBeNull()
+})
 
 it("redirects old player links to their best level and keeps that row marked while browsing", async () => {
   auth.user = { username: "Bob" }
@@ -215,6 +242,8 @@ it("keeps the path username and never highlights level one for an unearned playe
   await screen.findByText("New · Unearned")
   expect(screen.getByTestId("address").textContent).toBe("/achievements/old-friends/New")
   expect(document.querySelector('[data-earned=true],[data-current=true]')).toBeNull()
+  expect(document.querySelector(".ach-earned-time")).toBeNull()
+  expect(screen.queryByText(/Dates show/)).toBeNull()
 })
 
 it("fills the highest earned row through the UTC date and stops before the player list", async () => {
@@ -309,6 +338,7 @@ it("keeps both ends of long ladders available and loads other ranges on approach
   expect(fetch).toHaveBeenCalledTimes(3)
   const section = document.querySelector('[data-page="16"]')
   expect(observe).toHaveBeenCalledWith(section)
+  expect(section).toHaveAttribute("data-dated", "true")
   act(() => intersect([{target:section, isIntersecting:false}]))
   expect(fetch).toHaveBeenCalledTimes(3)
   act(() => intersect([{target:section, isIntersecting:true}]))
