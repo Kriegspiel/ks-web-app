@@ -249,6 +249,22 @@ button.theme-toggle:active {
   position: relative;
 }
 
+.lobby-tabs button,
+.review-page__segmented-pill {
+  min-height: 44px;
+  padding-block: 0.55rem;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.lobby-tabs [aria-pressed="true"],
+.review-page__segmented-pill[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
 .page-version {
   margin: 2.75rem 0 2.75rem;
   text-align: center;
