@@ -7,10 +7,10 @@ import { userApi } from "../services/api"
 import { normalizeRatings } from "../utils/gameSummary"
 import ReviewMoveRows from "../components/ReviewMoveRows"
 import {
-  buildReviewLog, fenForPerspective, fenForPly, moveAnnouncements, moveTurnStartAnnouncement,
-  previousFullFenForPlyGroup, reviewOverlays,
+  buildReviewLog, fenForPerspective, fenForPly, moveTurnStartAnnouncement,
 } from "../utils/reviewLog"
-import ChessBoard from "../components/ChessBoard"
+import ReplayPosition from "../components/ReplayPosition"
+import WatchTurn from "../components/WatchTurn"
 import { ReplayMaterial } from "./Review"
 import FinishedWatch from "./FinishedWatch"
 import { useAuth } from "../hooks/useAuth"
@@ -62,38 +62,6 @@ function LivePlayer({ color, username }) {
   return <PlayerStats color={color} player={{ username, role: profile?.role }} ratings={normalizeRatings(profile?.stats)} />
 }
 
-function WatchTurn({ group, selected, select }) {
-  const color = sides[group.color]
-  const active = selected >= group.firstPly && selected <= group.lastPly
-  let attempt = 0
-  return (
-    <div className={`review-page__ply-card watch-turn${active ? " is-active" : ""}`}>
-      <button type="button" className="review-page__ply-color" aria-label={`Move ${group.turnNumber}, ${color}`}
-        onClick={() => select(group.lastPly)}>{color}</button>
-      {group.turnStartAnnouncements.map(text => <span key={text} className="watch-hint">{text}</span>)}
-      <ol className="review-page__announcement-list">
-        {group.moves.map(move => {
-          const question = move.question_type === "ASK_ANY"
-          const number = question ? "?" : ++attempt
-          const message = moveAnnouncements(move, group.ruleVariant).join(" · ")
-          const label = question ? "Pawn question" : `Attempt ${number}`
-          return (
-            <li key={move.ply}>
-              <button type="button" className="review-page__announcement-item"
-                aria-current={selected === move.ply ? "step" : undefined}
-                aria-label={`Move ${group.turnNumber}, ${color}, ${label}, ${message}`}
-                onClick={() => select(move.ply)}>
-                <span className="review-page__announcement-badge">{number}</span>
-                <span>{message}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
-}
-
 function LiveBoard({ game }) {
   const [perspective, setPerspective] = useState("referee")
   const [orientation, setOrientation] = useState("white")
@@ -108,8 +76,6 @@ function LiveBoard({ game }) {
   const live = pinned === null
   const selected = plyGroups.find(group => group.firstPly <= ply && group.lastPly >= ply)
   const attempts = selected && selected.moves.filter(move => move.ply <= ply && move.question_type !== "ASK_ANY")
-  const overlay = reviewOverlays(selected && { ...selected, moves: attempts },
-    previousFullFenForPlyGroup(moves, selected), perspective)
   const boardFen = live ? fenForPerspective(game.boards, perspective) : fenForPly(moves, ply, perspective)
   const nextCall = moveTurnStartAnnouncement(moves.at(-1))
   const position = selected
@@ -161,8 +127,8 @@ function LiveBoard({ game }) {
         <section className="review-page__board-column" aria-label="Spectator board" ref={board}>
           <BoardViewControls label="Live" perspective={perspective} setPerspective={setPerspective}
             boardOrientation={orientation} setBoardOrientation={setOrientation} />
-          <ChessBoard boardFen={boardFen} orientation={orientation} disabled
-            captureSquares={overlay.captureSquares} overlayArrows={overlay.arrows} overlayBadges={overlay.badges} />
+          <ReplayPosition moves={moves} group={selected} attempts={attempts}
+            fen={boardFen} perspective={perspective} orientation={orientation} />
           <div className="watch-navigation" role="group" aria-label="Replay controls">
             <span role="status">{live ? position : `Reviewing · ${position}`}</span>
             <button type="button" aria-label="Starting position" disabled={!ply} onClick={() => select(0)}>≪</button>

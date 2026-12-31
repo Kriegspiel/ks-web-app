@@ -159,6 +159,72 @@
   .watch-finish p { grid-column: 1 / -1; }
 }
 
+/* The archived board replaces the decorative kings. Keep the result and
+   final turn together beside it, or stack them around the board on phones. */
+.watch-finish:has(.watch-final-board) {
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto 1fr;
+  gap: 0 clamp(1.25rem, 4vw, 3rem);
+}
+.watch-final-board {
+  grid-area: 1 / 1 / -1;
+  width: min(100%, 28rem);
+  justify-self: center;
+}
+.watch-final-board .board-grid, .watch-final-board .board-grid .square { touch-action: pan-y pinch-zoom; }
+.watch-final-board + [role="status"] {
+  display: block;
+  grid-area: 2 / 2;
+}
+.watch-final-board ~ .watch-finish-actions {
+  grid-area: 3 / 2;
+  align-items: start;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+.watch-last-turn {
+  width: 100%;
+  border-top: 1px solid var(--success-border);
+  padding-top: 1rem;
+}
+.watch-last-turn h2 {
+  margin: 0 0 .55rem;
+  font-size: 1.05rem;
+  letter-spacing: normal;
+}
+.watch-last-turn .watch-hint {
+  display: block;
+  padding: 0 0 .55rem;
+}
+.watch-last-turn .review-page__announcement-item {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.watch-last-turn [data-played="true"] {
+  color: var(--text);
+  font-weight: 650;
+}
+.watch-last-turn [data-played="true"] .review-page__announcement-badge {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--surface);
+}
+@media (max-width: 640px) {
+  .watch-finish:has(.watch-final-board) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 1rem;
+  }
+  .watch-final-board { grid-area: 2 / 1; }
+  .watch-final-board + [role="status"] { grid-area: 1 / 1; }
+  .watch-final-board ~ .watch-finish-actions {
+    grid-area: 3 / 1;
+    gap: 1rem;
+    margin: 0;
+  }
+  .watch-last-turn { padding: 0; border: 0; }
+}
+
 .watch-heading { overflow-wrap: anywhere; }
 .watch-heading h1 { margin: 0; font-size: clamp(1.45rem, 2.6vw, 2rem); }
 .watch-heading p { margin: .35rem 0; color: var(--muted); }

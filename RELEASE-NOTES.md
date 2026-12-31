@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.7.32 — Final position for spectators
+
+The watch page now keeps the final board in view when a game ends. See the last player’s attempts and the move that finished the game. Select **Review game** to replay the whole game.
+
 ## 1.7.31 — Material for spectators
 
 Below the watch board, follow captures and remaining pieces as you step through the moves. Cincinnati, RAND and Wild 16 also show pawn counts. In CrazyKrieg, you can see both players’ reserves.
