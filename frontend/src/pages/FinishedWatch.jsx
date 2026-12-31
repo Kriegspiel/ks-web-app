@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react"
 import { Link, Outlet, useOutletContext, useParams } from "react-router"
 import { PIECE_ASSETS } from "../components/chessboard"
+import ReplayPosition from "../components/ReplayPosition"
+import WatchTurn from "../components/WatchTurn"
+import { buildPlyGroups, fenForPly } from "../utils/reviewLog"
 import AuthLegalNotice from "../components/AuthLegalNotice"
 import { useAuth } from "../hooks/useAuth"
 import { useGameReview } from "../hooks/useGameReview"
@@ -19,13 +22,13 @@ export function ReplayLayout() {
   return <Outlet context={{ prepared, prepare }} />
 }
 
-function FinishBanner({ label, title, message, children }) {
+function FinishBanner({ label, title, message, board, children }) {
   return (
     <header className="watch-finish">
-      <div className="watch-kings" aria-hidden="true">
+      {board || <div className="watch-kings" aria-hidden="true">
         <img src={PIECE_ASSETS.K} alt="" />
         <img src={PIECE_ASSETS.k} alt="" />
-      </div>
+      </div>}
       <div role="status">
         <strong>{label}</strong>
         <h1>{title}</h1>
@@ -76,15 +79,30 @@ function useReplayPieces() {
 function Result({ code, review }) {
   const { prepare } = useOutletContext()
   const pieces = useReplayPieces()
-  const { game } = review
+  const { game, transcript: { moves } } = review
+  // A spectator may be rewound or may never have received the winning move.
+  const turns = buildPlyGroups(moves, game.rule_variant)
+  const last = turns.at(-1)
+  const fen = last ? moves.at(-1).replay_fen?.full : fenForPly(moves, 0, "referee")
+  // A timeout or resignation can follow rejections in an unfinished turn.
+  // Draw the last played move on top without shifting the retry numbers.
+  const previous = !moves.at(-1)?.move_done && turns.at(-2)
+  const attempts = last?.moves.filter(move => move.question_type !== "ASK_ANY")
+  if (previous) attempts.push(previous.moves.at(-1))
   const { result } = game
   const winner = result?.winner
   const score = winner === "white" ? "1–0" : winner === "black" ? "0–1" : "½–½"
   return (
     <>
       <FinishBanner label={result ? "Game ended · " + score : "Game ended"}
+        board={fen && <section aria-label="Final position" className="watch-final-board">
+          <ReplayPosition moves={moves} group={previous || last} attempts={attempts}
+            fen={fen} pieces={pieces ?? PIECE_ASSETS} />
+        </section>}
         title={formatCompletedResult(result, game[winner]?.username)}
         message={pieces ? "You can replay this game offline in this tab." : "Replay the game at your own pace."}>
+        {previous && <WatchTurn group={previous} />}
+        {last && <WatchTurn group={last} />}
         <Link className="button-link button-link--primary" to={`/game/${encodeURIComponent(code)}/review`}
           onClick={() => prepare(review, pieces ?? PIECE_ASSETS)}>
           <span aria-hidden="true">▶</span>Review game

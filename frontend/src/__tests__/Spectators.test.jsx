@@ -33,7 +33,8 @@ const archive = {
     white: { username: "Anna" }, black: { username: "Bo", role: "bot" },
     result: { winner: "black", reason: "checkmate" }, rating_snapshot: { overall: { black_before: 1472 } },
   },
-  transcript: { moves: [{ ply: 1, color: "white", uci: "e2e4", move_done: true, answer: { main: "REGULAR_MOVE" } }] },
+  transcript: { moves: [{ ply: 1, color: "white", uci: "e2e4", move_done: true, answer: { main: "REGULAR_MOVE" },
+    replay_fen: { full: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" } }] },
 }
 function watch() {
   return render(<MemoryRouter initialEntries={["/game/ABC234/watch#token"]}>
@@ -525,7 +526,11 @@ describe("spectator access", () => {
     expect(screen.getByText("Game ended · 0–1")).toBeVisible()
     expect(screen.getByRole("heading", { name: "Bo wins by checkmate" })).toBeVisible()
     expect(screen.queryByText("Following live")).toBeNull()
-    expect(screen.queryByRole("grid")).toBeNull()
+    const final = screen.getByRole("region", { name: "Final position" })
+    expect(within(final).getByRole("grid")).toBeVisible()
+    expect(within(final).getByLabelText("Square e4").querySelector("img")).toBeTruthy()
+    expect(within(final).getByLabelText("Square e2").querySelector("img")).toBeNull()
+    expect(screen.queryByLabelText("Replay controls")).toBeNull()
     const stats = screen.getByRole("region", { name: "Game stats" })
     expect(stats).toHaveTextContent("Black wins by checkmate")
     expect(stats).toHaveTextContent("Finished")
@@ -578,6 +583,88 @@ describe("spectator access", () => {
     expect(screen.getByRole("link", { name: "Review game" })).toBeVisible()
   })
 
+  it("freezes the final referee board with only the last side’s attempts, questions and capture", async () => {
+    auth.user = { role: "guest", username: "Guest" }
+    next({ status: "ended" })
+    next({ status: "ready", groups: [] })
+    const before = { full: "4k3/8/8/3p4/4P3/8/8/4K3" }
+    const moves = [
+      { ply: 1, color: "white", uci: "e2e4", move_done: true, replay_fen: before, answer: { main: "REGULAR_MOVE" } },
+      { ply: 2, color: "black", question_type: "ASK_ANY", replay_fen: before, answer: { main: "HAS_ANY" } },
+      ...["d5c4", "d5d3"].map((uci, i) => ({ ply: i + 3, color: "black", uci, move_done: false,
+        answer: { main: "ILLEGAL_MOVE" }, replay_fen: before })),
+      { ply: 5, color: "black", uci: "d5e4", move_done: true, replay_fen: { full: "4k3/8/8/8/4p3/8/8/4K3" },
+        answer: { main: "CAPTURE_DONE", capture_square: "e4", special: "CHECKMATE_BLACK_WINS" } },
+    ]
+    getGameReview.mockResolvedValueOnce({ game: { ...archive.game, rule_variant: "berkeley_any" }, transcript: { moves } })
+    watch()
+    await tick()
+    const board = screen.getByRole("region", { name: "Final position" })
+    expect(screen.getByRole("heading", { name: "Move 1 · Black" })).toBeVisible()
+    expect(screen.queryByText(/e2e4/)).toBeNull()
+    expect(screen.getByText("Has pawn captures")).toBeVisible()
+    expect(screen.getByText("[d5c4] Illegal move")).toBeVisible()
+    expect(screen.getByText("[d5d3] Illegal move")).toBeVisible()
+    expect(screen.getByText("[d5e4] Capture at E4 · Checkmate — Black wins")).toBeVisible()
+    expect([...document.querySelectorAll(".review-page__announcement-badge")].map(e => e.textContent)).toEqual(["?", "1", "2", "3"])
+    expect([...board.querySelectorAll(".board-overlay__badge-label")].map(e => e.textContent)).toEqual(["1", "2"])
+    expect(board.querySelectorAll(".board-overlay__arrow--illegal")).toHaveLength(2)
+    expect(board.querySelectorAll(".board-overlay__arrow--success")).toHaveLength(1)
+    expect(board.querySelectorAll("button:disabled")).toHaveLength(64)
+    expect(screen.queryByRole("button", { name: /Attempt/ })).toBeNull()
+    expect(screen.queryByLabelText("Replay controls")).toBeNull()
+    fireEvent.keyDown(window, { key: "ArrowLeft" })
+    expect(within(board).getByLabelText("Square d5").querySelector("img")).toBeNull()
+    expect(within(board).getByLabelText("Square e4")).toHaveClass("square--capture")
+    expect(within(board).getByLabelText("Square e4").querySelector("img")).toHaveAttribute("alt", "Black pawn")
+    expect(within(board).getByLabelText("Square e1").querySelector("img")).toBeTruthy()
+    expect(within(board).getByLabelText("Square e8").querySelector("img")).toBeTruthy()
+  })
+
+  it("keeps the last played move when the other side times out after a rejected attempt", async () => {
+    auth.user = { role: "guest", username: "Guest" }
+    next({ status: "ended" })
+    next({ status: "ready", groups: [] })
+    const [played] = archive.transcript.moves
+    const rejected = { ply: 2, color: "black", uci: "e7e4", move_done: false,
+      answer: { main: "ILLEGAL_MOVE" }, replay_fen: played.replay_fen }
+    getGameReview.mockResolvedValueOnce({
+      game: { ...archive.game, result: { winner: "white", reason: "timeout" } },
+      transcript: { moves: [played, rejected] },
+    })
+    watch()
+    await tick()
+    const board = screen.getByRole("region", { name: "Final position" })
+    expect(within(board).getByLabelText("Square e4").querySelector("img")).toHaveAttribute("alt", "White pawn")
+    expect(screen.getByText("Move 1 · White")).toBeVisible()
+    expect(screen.getByText("[e2e4] Move complete")).toBeVisible()
+    expect(screen.getByText("Move 1 · Black")).toBeVisible()
+    expect(screen.getByText("[e7e4] Illegal move")).toBeVisible()
+    expect(board.querySelector(".board-overlay__badge-label")).toHaveTextContent("1")
+    expect(board.querySelectorAll(".board-overlay__arrow--success")).toHaveLength(1)
+  })
+
+  it("shows the starting position if nobody moved and never invents a missing final board", async () => {
+    auth.user = { role: "guest", username: "Guest" }
+    for (const moves of [[], [{ ...archive.transcript.moves[0], replay_fen: null }]]) {
+      next({ status: "ended" })
+      next({ status: "ready", groups: [] })
+      getGameReview.mockResolvedValueOnce({ game: { ...archive.game, result: { winner: "black", reason: "resignation" } },
+        transcript: { moves } })
+      const view = watch()
+      await tick()
+      if (!moves.length) {
+        expect(screen.getByRole("grid").querySelectorAll("img")).toHaveLength(32)
+        expect(document.querySelector(".board-overlay")).toBeNull()
+        expect(screen.queryByText(/Move 1/)).toBeNull()
+      } else {
+        expect(screen.queryByRole("grid")).toBeNull()
+      }
+      expect(screen.getByRole("link", { name: "Review game" })).toHaveAttribute("href", "/game/ABC234/review")
+      view.unmount()
+    }
+  })
+
   it("requests a fresh review if the viewer changes during navigation", async () => {
     auth.user = { role: "user", username: "Carol" }
     next({ status: "ended" })
@@ -628,6 +715,7 @@ describe("spectator access", () => {
     expect(screen.getByText("The replay is ready")).toBeVisible()
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/login")
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toBeVisible()
+    expect(screen.queryByRole("grid")).toBeNull()
     expect(auth.playAsGuest).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button", { name: "Continue as guest" }))
     await tick()

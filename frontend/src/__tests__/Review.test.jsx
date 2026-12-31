@@ -311,20 +311,10 @@ describe("ReviewPage", () => {
   })
 
   it("syncs_the_move_log_card_height_to_the_board_card_on_desktop", async () => {
-    const originalMatchMedia = window.matchMedia
+    const originalWidth = window.innerWidth
     const originalRequestAnimationFrame = window.requestAnimationFrame
     const originalCancelAnimationFrame = window.cancelAnimationFrame
     const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle")
-    window.matchMedia = vi.fn(() => ({
-      matches: true,
-      media: "(min-width: 769px)",
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(() => false),
-    }))
     window.requestAnimationFrame = (callback) => {
       callback()
       return 1
@@ -416,8 +406,18 @@ describe("ReviewPage", () => {
         expect(container.querySelector(".review-page__log-column")?.style.height).toBe("618px")
       })
       expect(container.querySelector(".review-page__move-rows")).toBeInTheDocument()
+
+      window.innerWidth = 390
+      fireEvent.resize(window)
+      expect(container.querySelector(".review-page__log-column").style.height).toBe("")
+      fireEvent.click(screen.getByRole("button", { name: "Open referee log" }))
+      expect(screen.getByRole("dialog", { name: "Referee log" })).toBeVisible()
+      window.innerWidth = 1024
+      fireEvent.resize(window)
+      expect(screen.queryByRole("dialog")).toBeNull()
+      expect(container.querySelector(".review-page__log-column").style.height).toBe("618px")
     } finally {
-      window.matchMedia = originalMatchMedia
+      window.innerWidth = originalWidth
       window.requestAnimationFrame = originalRequestAnimationFrame
       window.cancelAnimationFrame = originalCancelAnimationFrame
       getComputedStyleSpy.mockRestore()

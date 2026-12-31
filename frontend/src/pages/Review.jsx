@@ -15,7 +15,7 @@ import BoardViewControls from "../components/BoardViewControls"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useOutletContext, useParams } from "react-router"
 import GameStats, { PlayerStats } from "../components/GameStats"
-import ChessBoard from "../components/ChessBoard.jsx"
+import ReplayPosition from "../components/ReplayPosition"
 import { arrowsForMove, castlingArrowsForUci, isCastlingMove, isCastlingUci, overlaysForPlyGroup, pieceAtFenSquare } from "../utils/replayOverlays"
 import { useAuth } from "../hooks/useAuth"
 import { useGameReview } from "../hooks/useGameReview"
@@ -172,9 +172,7 @@ function cssPixelValue(styles, cssName, jsName) {
 function measureReviewBoardCardHeight(boardCard) {
   const cardRect = boardCard.getBoundingClientRect()
   const fallbackHeight = Math.ceil(cardRect.height)
-  const cardStyles = typeof window.getComputedStyle === "function"
-    ? window.getComputedStyle(boardCard)
-    : null
+  const cardStyles = window.getComputedStyle?.(boardCard)
   const paddingBottom = cssPixelValue(cardStyles, "padding-bottom", "paddingBottom")
   const borderBottom = cssPixelValue(cardStyles, "border-bottom-width", "borderBottomWidth")
   let contentBottom = 0
@@ -185,9 +183,7 @@ function measureReviewBoardCardHeight(boardCard) {
     }
 
     const childRect = child.getBoundingClientRect()
-    const childStyles = typeof window.getComputedStyle === "function"
-      ? window.getComputedStyle(child)
-      : null
+    const childStyles = window.getComputedStyle?.(child)
     const marginBottom = cssPixelValue(childStyles, "margin-bottom", "marginBottom")
     contentBottom = Math.max(contentBottom, childRect.bottom - cardRect.top + marginBottom)
   })
@@ -350,20 +346,10 @@ function ReviewBoard({ transcript, game, pieces }) {
       return
     }
 
-    const containerRect = container.getBoundingClientRect()
-    const activeRect = active.getBoundingClientRect()
-    const topOverflow = activeRect.top < containerRect.top
-    const bottomOverflow = activeRect.bottom > containerRect.bottom
-
-    if (topOverflow || bottomOverflow) {
-      const targetTop = topOverflow
-        ? container.scrollTop + activeRect.top - containerRect.top
-        : container.scrollTop + activeRect.bottom - containerRect.bottom
-      scrollReviewLogElement(container, {
-        top: Math.max(0, targetTop),
-        behavior,
-      })
-    }
+    const bounds = container.getBoundingClientRect()
+    const row = active.getBoundingClientRect()
+    const offset = row.top < bounds.top ? row.top - bounds.top : Math.max(0, row.bottom - bounds.bottom)
+    if (offset) scrollReviewLogElement(container, { top: Math.max(0, container.scrollTop + offset), behavior })
   }, [currentPly])
 
   const handleSelectReviewMove = useCallback((move) => {
@@ -391,22 +377,15 @@ function ReviewBoard({ transcript, game, pieces }) {
   }, [maxGroupIndex])
 
   useEffect(() => {
-    const syncMobileReviewLog = () => {
-      setIsMobileReviewLog(isMobileReviewViewport())
+    function resize() {
+      const mobile = isMobileReviewViewport()
+      setIsMobileReviewLog(mobile)
+      if (!mobile) setReviewLogDrawerOpen(false)
     }
-
-    syncMobileReviewLog()
-    window.addEventListener("resize", syncMobileReviewLog)
-    return () => {
-      window.removeEventListener("resize", syncMobileReviewLog)
-    }
+    resize()
+    window.addEventListener("resize", resize)
+    return () => window.removeEventListener("resize", resize)
   }, [])
-
-  useEffect(() => {
-    if (!isMobileReviewLog && reviewLogDrawerOpen) {
-      setReviewLogDrawerOpen(false)
-    }
-  }, [isMobileReviewLog, reviewLogDrawerOpen])
 
   useEffect(() => {
     if (!reviewLogDrawerOpen || typeof document === "undefined") {
@@ -427,92 +406,37 @@ function ReviewBoard({ transcript, game, pieces }) {
     }
   }, [reviewLogDrawerOpen])
 
+  // The board and log already share one responsive breakpoint. Only the
+  // desktop log needs to track the board when the replay changes size.
   useEffect(() => {
-    const boardCard = boardColumnRef.current
-    if (!(boardCard instanceof HTMLElement)) {
-      return undefined
+    if (isMobileReviewLog) return
+    const board = boardColumnRef.current
+    let frame
+    function measure() {
+      setReviewCardHeight(measureReviewBoardCardHeight(board))
     }
-
-    const mediaQuery = window.matchMedia?.("(min-width: 769px)")
-    const requestFrame = typeof window.requestAnimationFrame === "function"
-      ? window.requestAnimationFrame
-      : (callback) => {
-          callback()
-          return 0
-        }
-    const cancelFrame = typeof window.cancelAnimationFrame === "function"
-      ? window.cancelAnimationFrame
-      : () => {}
-    let animationFrame = 0
-
-    function measureBoardCard() {
-      if (animationFrame) {
-        cancelFrame(animationFrame)
-      }
-
-      animationFrame = requestFrame(() => {
-        const shouldSync = mediaQuery?.matches ?? true
-        const nextHeight = shouldSync
-          ? measureReviewBoardCardHeight(boardCard)
-          : 0
-        const syncedHeight = nextHeight > 0 ? nextHeight : null
-        setReviewCardHeight((currentHeight) => (
-          currentHeight === syncedHeight ? currentHeight : syncedHeight
-        ))
-      })
+    function schedule() {
+      window.cancelAnimationFrame?.(frame)
+      if (window.requestAnimationFrame) frame = window.requestAnimationFrame(measure)
+      else measure()
     }
-
-    measureBoardCard()
-
-    const resizeObserver = typeof ResizeObserver === "function"
-      ? new ResizeObserver(measureBoardCard)
-      : null
-    resizeObserver?.observe(boardCard)
-    window.addEventListener("resize", measureBoardCard)
-    if (typeof mediaQuery?.addEventListener === "function") {
-      mediaQuery.addEventListener("change", measureBoardCard)
-    } else {
-      mediaQuery?.addListener?.(measureBoardCard)
-    }
-
+    schedule()
+    const observer = window.ResizeObserver && new ResizeObserver(schedule)
+    observer?.observe(board)
+    window.addEventListener("resize", schedule)
     return () => {
-      if (animationFrame) {
-        cancelFrame(animationFrame)
-      }
-      resizeObserver?.disconnect()
-      window.removeEventListener("resize", measureBoardCard)
-      if (typeof mediaQuery?.removeEventListener === "function") {
-        mediaQuery.removeEventListener("change", measureBoardCard)
-      } else {
-        mediaQuery?.removeListener?.(measureBoardCard)
-      }
+      window.cancelAnimationFrame?.(frame)
+      observer?.disconnect()
+      window.removeEventListener("resize", schedule)
     }
-  }, [])
+  }, [isMobileReviewLog])
 
   useEffect(() => {
     scrollSelectedPlyIntoView()
   }, [scrollSelectedPlyIntoView])
 
-  useEffect(() => {
-    if (!reviewLogDrawerOpen || typeof window === "undefined") {
-      return undefined
-    }
-
-    const requestFrame = typeof window.requestAnimationFrame === "function"
-      ? window.requestAnimationFrame
-      : (callback) => {
-          callback()
-          return 0
-        }
-    const cancelFrame = typeof window.cancelAnimationFrame === "function"
-      ? window.cancelAnimationFrame
-      : () => {}
-    const frameId = requestFrame(() => {
-      scrollSelectedPlyIntoView("auto")
-    })
-    return () => {
-      cancelFrame(frameId)
-    }
+  useLayoutEffect(() => {
+    if (reviewLogDrawerOpen) scrollSelectedPlyIntoView("auto")
   }, [moveRows.length, reviewLogDrawerOpen, scrollSelectedPlyIntoView])
 
   useEffect(() => {
@@ -538,14 +462,6 @@ function ReviewBoard({ transcript, game, pieces }) {
   const ply = selectedPlyGroup?.lastPly ?? 0
   const boardFen = reviewLog.fenForPly(moves, ply, perspective)
   const fullBoardFen = reviewLog.fenForPly(moves, ply, "referee")
-  const previousBoardFen = useMemo(
-    () => reviewLog.previousFullFenForPlyGroup(moves, selectedPlyGroup),
-    [moves, selectedPlyGroup],
-  )
-  const overlayState = useMemo(
-    () => reviewLog.reviewOverlays(selectedPlyGroup, previousBoardFen, perspective),
-    [selectedPlyGroup, previousBoardFen, perspective],
-  )
   const counterLabel = reviewLog.formatPerspectiveLabel(selectedPlyGroup)
   const maxCounterLabel = finalGroup ? reviewLog.formatPerspectiveLabel(finalGroup) : "0W"
   const replayClock = useMemo(
@@ -589,15 +505,8 @@ function ReviewBoard({ transcript, game, pieces }) {
             setBoardOrientation={setBoardOrientation}
           />
 
-          <ChessBoard
-            pieceAssets={pieces}
-            boardFen={boardFen}
-            orientation={boardOrientation}
-            captureSquares={overlayState.captureSquares}
-            overlayArrows={overlayState.arrows}
-            overlayBadges={overlayState.badges}
-            disabled
-          />
+          <ReplayPosition moves={moves} group={selectedPlyGroup} fen={boardFen}
+            perspective={perspective} orientation={boardOrientation} pieces={pieces} />
 
           <div className="review-page__replay-controls" role="group" aria-label="Replay controls">
             <div className="review-page__replay-control-group review-page__replay-control-group--left">
